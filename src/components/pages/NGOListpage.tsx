@@ -17,22 +17,8 @@ const ngos = [
     focusAreas: ["Environment", "Healthcare"],
     logo: "https://media.istockphoto.com/id/1351542181/photo/seedling-are-growing-from-the-rich-soil-concept-of-business-growth-profit-development-and.jpg?s=612x612&w=0&k=20&c=FR7d3FZyhwxxayN6HEZLSmjXHVS8WWo8nLJtH8fEiF4=" 
   },
-  { 
-    id: 3, 
-    name: "Health Care NGO", 
-    city: "Chennai", 
-    registeredOn: "2025-08-15", 
-    focusAreas: ["Healthcare", "Child Welfare"],
-    logo: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSRi1SxsFonnzf1zi1MZQFoCGHCBkB-Ze3Saw&s" 
-  },
-  { 
-    id: 4, 
-    name: "EduCare Society", 
-    city: "Delhi", 
-    registeredOn: "2025-07-10", 
-    focusAreas: ["Education", "Skill Development"],
-    logo: "https://www.visiongroup.in/images/gallery/img-8.jpg" 
-  },
+  
+  
 ];
 
 export function NGOListPage() {

@@ -3,8 +3,7 @@ import React from 'react';
 
 const volunteers = [
   { id: 1, name: "John Smith", email: "john@example.com", phone: "+91 9876543210", joinedOn: "2025-09-20" },
-  { id: 2, name: "Anita Rao", email: "anita@example.com", phone: "+91 9123456780", joinedOn: "2025-09-22" },
-  { id: 3, name: "Ravi Kumar", email: "ravi@example.com", phone: "+91 9988776655", joinedOn: "2025-09-25" },
+  
 ];
 
 export function VolunteerPage() {

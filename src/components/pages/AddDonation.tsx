@@ -29,6 +29,8 @@ export function AddDonation() {
 
       if (result.success) {
         alert('Donor added successfully!');
+        // Trigger a storage event to refresh dashboard data
+        localStorage.setItem('donationAdded', Date.now().toString());
         setTimeout(() => {
           localStorage.setItem('activeModule', 'donors');
           window.location.href = '/';

@@ -81,180 +81,71 @@ export function KnowledgeHub() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
  
-  // Initialize documents from localStorage or use default data
+  // Initialize documents from database and initial documents
   useEffect(() => {
-    const saved = localStorage.getItem('ngoDocuments');
-    if (saved) {
-      setDocuments(JSON.parse(saved));
-    } else {
-      setDocuments(initialDocuments);
-    }
-    
-    // Fetch documents from backend
+    setDocuments(initialDocuments);
     fetchDocuments();
+    
+    // Listen for document additions
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'documentAdded') {
+        fetchDocuments();
+      }
+    };
+    
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
   }, []);
 
   const fetchDocuments = async () => {
     try {
       const response = await fetch('http://localhost/Final_NGO%20(1)/Final_NGO/Frontend/NGO%20INDIA_2/2/project/backend/get_documents_api.php');
       if (response.ok) {
-        const backendDocs = await response.json();
-        const saved = localStorage.getItem('ngoDocuments');
-        const localDocs = saved ? JSON.parse(saved) : initialDocuments;
-        const combinedDocs = [...backendDocs, ...localDocs];
-        setDocuments(combinedDocs);
+        const result = await response.json();
+        if (result.success) {
+          const combinedDocs = [...initialDocuments, ...(result.documents || [])];
+          setDocuments(combinedDocs);
+        }
       }
     } catch (error) {
       console.error('Error fetching documents:', error);
     }
   };
  
-  // Curated NGO document seeds (replace href with actual report links when integrating)
+  // Keep 2 documents that match exact database entries
   const initialDocuments: NGODocument[] = [
     {
       id: '1',
-      title: 'Annual Report 2023-24 — Akshaya Patra',
-      ngoName: 'Akshaya Patra Foundation',
-      category: 'Education & Nutrition',
+      title: 'ngo Annual Report 2024',
+      ngoName: 'ngo',
+      category: 'Healthcare',
       type: 'Annual Report',
-      size: '7.9 MB',
-      pages: 120,
+      size: '3.2 MB',
+      pages: 45,
       uploadDate: '2024-12-15',
-      downloads: 2187,
-      views: 5620,
-      image:
-        'https://images.unsplash.com/photo-1606761568499-6d2451b23c66?q=80&w=1200&auto=format&fit=crop', // kitchen/meal service vibe
-      description:
-        'Comprehensive annual review of the world\'s largest NGO-run mid-day meals program, including governance, reach, and audited financials for FY 2024.',
-      tags: ['Financial', 'Impact', 'Annual', 'Mid-Day Meals'],
+      downloads: 156,
+      views: 342,
+      image: 'https://images.unsplash.com/photo-1584515933487-779824d29309?q=80&w=1200&auto=format&fit=crop',
+      description: 'Comprehensive annual report showcasing our healthcare initiatives and community impact.',
+      tags: ['Healthcare', 'Annual', 'Impact'],
       href: '#',
-    }, // Akshaya Patra AR context [web:12][web:9][web:6]
+    },
     {
       id: '2',
-      title: 'Teach For India — Impact Overview 2024',
-      ngoName: 'Teach For India',
-      category: 'Education',
+      title: 'Women Empowerment Initiative Report 2024',
+      ngoName: 'ngoindia',
+      category: 'Rural Development',
       type: 'Impact Report',
-      size: '3.8 MB',
-      pages: 44,
-      uploadDate: '2024-11-20',
-      downloads: 1092,
-      views: 2765,
-      image:
-        'https://images.unsplash.com/photo-1588072432836-e10032774350?q=80&w=1200&auto=format&fit=crop', // classroom/students
-      description:
-        'Evidence of student learning outcomes, leadership pipeline growth, and community impact across major cities, aligned with TFI\'s 2032 strategy.',
-      tags: ['Education', 'Assessment', 'Performance', 'Leadership'],
-      href: '#',
-    }, // TFI impact context [web:16][web:10][web:13]
-    {
-      id: '3',
-      title: 'Disaster Relief & Dignity — Goonj 2024',
-      ngoName: 'Goonj',
-      category: 'Rural Development',
-      type: 'Project Report',
-      size: '5.2 MB',
-      pages: 68,
-      uploadDate: '2024-10-05',
-      downloads: 1734,
-      views: 3894,
-      image:
-        'https://images.unsplash.com/photo-1520975922284-9e0ce9c4d77e?q=80&w=1200&auto=format&fit=crop', // relief supplies
-      description:
-        'Field documentation of relief responses and community-led rebuilding through materials as a resource, including "Cloth for Work."',
-      tags: ['Disaster', 'Relief', 'Community', 'Rural'],
-      href: '#',
-    }, // Goonj overview appears in top NGO lists [web:1][web:2]
-    {
-      id: '4',
-      title: 'Smile Foundation — Health Progress Q3 FY24',
-      ngoName: 'Smile Foundation',
-      category: 'Healthcare',
-      type: 'Progress Report',
-      size: '2.3 MB',
-      pages: 42,
-      uploadDate: '2024-09-12',
-      downloads: 865,
-      views: 2120,
-      image:
-        'https://images.unsplash.com/photo-1584515933487-779824d29309?q=80&w=1200&auto=format&fit=crop', // healthcare outreach
-      description:
-        'Quarterly outcomes from mobile health units, community screenings, and program coverage across multiple states.',
-      tags: ['Healthcare', 'Progress', 'Community Health'],
-      href: '#',
-    }, // Smile Foundation context [web:2]
-    {
-      id: '5',
-      title: 'CRY — Child Rights Program 2024',
-      ngoName: 'CRY - Child Rights and You',
-      category: 'Child Welfare',
-      type: 'Program Report',
-      size: '3.4 MB',
-      pages: 56,
-      uploadDate: '2024-08-28',
-      downloads: 1290,
-      views: 2952,
-      image:
-        'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?q=80&w=1200&auto=format&fit=crop', // children portrait/community
-      description:
-        'Protection, education, and health interventions for children, with program snapshots, case studies, and reach metrics.',
-      tags: ['Child Rights', 'Protection', 'Advocacy'],
-      href: '#',
-    }, // CRY appears in notable NGO rosters [web:2][web:4]
-    {
-      id: '6',
-      title: 'Pratham — Literacy Program Analysis 2024',
-      ngoName: 'Pratham',
-      category: 'Education',
-      type: 'Research Paper',
-      size: '4.6 MB',
-      pages: 72,
-      uploadDate: '2024-07-15',
-      downloads: 744,
-      views: 1627,
-      image:
-        'https://images.unsplash.com/photo-1516979187457-637abb4f9353?q=80&w=1200&auto=format&fit=crop', // reading/learning
-      description:
-        'Methodologies and outcomes from foundational literacy programs, with longitudinal insights and rural-urban comparisons.',
-      tags: ['Literacy', 'Research', 'Education'],
-      href: '#',
-    }, // Pratham context [web:1][web:2]
-    {
-      id: '7',
-      title: 'Women Empowerment Initiative 2024',
-      ngoName: 'Smile Foundation',
-      category: 'Healthcare',
-      type: 'Initiative Report',
-      size: '2.0 MB',
+      size: '2.8 MB',
       pages: 38,
-      uploadDate: '2024-06-22',
-      downloads: 712,
-      views: 1704,
-      image:
-        'https://images.unsplash.com/photo-1534067783941-51c9c23ecefd?q=80&w=1200&auto=format&fit=crop', // women skills training
-      description:
-        'Skill development and community health empowerment initiatives focusing on women\'s livelihoods and agency.',
-      tags: ['Women', 'Empowerment', 'Skills'],
+      uploadDate: '2024-12-10',
+      downloads: 89,
+      views: 198,
+      image: 'https://images.unsplash.com/photo-1534067783941-51c9c23ecefd?q=80&w=1200&auto=format&fit=crop',
+      description: 'Impact assessment of women empowerment programs and rural development initiatives.',
+      tags: ['Women Empowerment', 'Rural', 'Development'],
       href: '#',
-    }, // Smile Foundation context [web:2]
-    {
-      id: '8',
-      title: 'Rural Development Strategy — Goonj',
-      ngoName: 'Goonj',
-      category: 'Rural Development',
-      type: 'Strategy Document',
-      size: '3.1 MB',
-      pages: 51,
-      uploadDate: '2024-05-30',
-      downloads: 903,
-      views: 2011,
-      image:
-        'https://images.unsplash.com/photo-1509098681029-b45e9c845022?q=80&w=1200&auto=format&fit=crop', // rural landscape/community work
-      description:
-        'Strategic framework for community-led rural development and dignity-centric material mobilization.',
-      tags: ['Rural', 'Strategy', 'Development'],
-      href: '#',
-    }, // Goonj strategy context from top NGO overviews [web:1][web:2]
+    }
   ];
  
   const categories: Array<'all' | CategoryType> = [
@@ -411,6 +302,8 @@ export function KnowledgeHub() {
       if (response.ok) {
         const result = await response.json();
         alert('Document added successfully!');
+        // Trigger a storage event to refresh document data
+        localStorage.setItem('documentAdded', Date.now().toString());
         fetchDocuments(); // Refresh the documents list
       } else {
         alert('Error adding document');

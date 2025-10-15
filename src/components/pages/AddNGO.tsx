@@ -43,7 +43,7 @@ export function AddNGO() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-white p-8">
+    <div className="min-h-screen bg-gradient-to-br from-orange-50 to-white p-8">
       <div className="max-w-4xl mx-auto">
         <div className="flex items-center gap-4 mb-8">
           <button 
@@ -57,16 +57,16 @@ export function AddNGO() {
           </button>
           <div>
             <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
-              <Building2 className="w-8 h-8 text-blue-500" />
+              <Building2 className="w-8 h-8 text-orange-500" />
               Register New NGO
             </h1>
             <p className="text-gray-600">Add a new NGO to the platform</p>
           </div>
         </div>
 
-        <div className="bg-green-50 border border-green-200 rounded-xl p-6 mb-8">
-          <h2 className="text-lg font-semibold text-green-900 mb-3">Registration Guidelines</h2>
-          <ul className="text-green-800 space-y-2 text-sm">
+        <div className="bg-orange-50 border border-orange-200 rounded-xl p-6 mb-8">
+          <h2 className="text-lg font-semibold text-orange-900 mb-3">Registration Guidelines</h2>
+          <ul className="text-orange-800 space-y-2 text-sm">
             <li>• Ensure all required fields are filled accurately</li>
             <li>• Registration number must be valid and verifiable</li>
             <li>• Provide official contact details for verification</li>
@@ -87,7 +87,7 @@ export function AddNGO() {
                 type="text"
                 value={formData.ngoName}
                 onChange={(e) => setFormData({ ...formData, ngoName: e.target.value })}
-                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500"
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-orange-500"
                 required
               />
             </div>
@@ -98,7 +98,7 @@ export function AddNGO() {
                 type="text"
                 value={formData.registrationNumber}
                 onChange={(e) => setFormData({ ...formData, registrationNumber: e.target.value })}
-                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500"
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-orange-500"
                 placeholder="e.g., 12A/80G/2020"
                 required
               />
@@ -110,7 +110,7 @@ export function AddNGO() {
                 type="email"
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500"
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-orange-500"
                 required
               />
             </div>
@@ -121,7 +121,7 @@ export function AddNGO() {
                 type="tel"
                 value={formData.phone}
                 onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500"
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-orange-500"
                 placeholder="+91 98765 43210"
                 required
               />
@@ -133,7 +133,7 @@ export function AddNGO() {
                 type="number"
                 value={formData.establishedYear}
                 onChange={(e) => setFormData({ ...formData, establishedYear: e.target.value })}
-                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500"
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-orange-500"
                 placeholder="2020"
                 min="1900"
                 max="2025"
@@ -146,7 +146,7 @@ export function AddNGO() {
                 type="url"
                 value={formData.website}
                 onChange={(e) => setFormData({ ...formData, website: e.target.value })}
-                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500"
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-orange-500"
                 placeholder="https://www.example.org"
               />
             </div>
@@ -161,7 +161,7 @@ export function AddNGO() {
               <textarea
                 value={formData.address}
                 onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500"
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-orange-500"
                 rows={3}
                 placeholder="Complete address with landmark"
                 required
@@ -174,7 +174,7 @@ export function AddNGO() {
                 type="text"
                 value={formData.city}
                 onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500"
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-orange-500"
                 required
               />
             </div>
@@ -184,7 +184,7 @@ export function AddNGO() {
               <select
                 value={formData.state}
                 onChange={(e) => setFormData({ ...formData, state: e.target.value })}
-                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500"
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-orange-500"
                 required
               >
                 <option value="">Select State</option>
@@ -205,7 +205,7 @@ export function AddNGO() {
                 type="text"
                 value={formData.pincode}
                 onChange={(e) => setFormData({ ...formData, pincode: e.target.value })}
-                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500"
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-orange-500"
                 placeholder="400001"
                 pattern="[0-9]{6}"
                 required
@@ -217,7 +217,7 @@ export function AddNGO() {
               <select
                 value={formData.focusArea}
                 onChange={(e) => setFormData({ ...formData, focusArea: e.target.value })}
-                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500"
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-orange-500"
                 required
               >
                 <option value="">Select Focus Area</option>
@@ -238,7 +238,7 @@ export function AddNGO() {
               <textarea
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500"
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-orange-500"
                 rows={4}
                 placeholder="Brief description of NGO's mission and activities"
               />
@@ -256,7 +256,7 @@ export function AddNGO() {
             >
               Cancel
             </button>
-            <button type="submit" className="px-8 py-3 bg-blue-500 text-white rounded-lg hover:bg-blue-600">
+            <button type="submit" className="px-8 py-3 bg-orange-500 text-white rounded-lg hover:bg-orange-600">
               Register NGO
             </button>
           </div>

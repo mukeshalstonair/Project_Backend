@@ -42,6 +42,8 @@ export function JoinNetwork() {
 
       if (result.success) {
         alert('Successfully joined the network!');
+        // Trigger a storage event to refresh collaboration hub data
+        localStorage.setItem('networkAdded', Date.now().toString());
         setTimeout(() => {
           localStorage.setItem('activeModule', 'collaboration');
           window.location.href = '/';

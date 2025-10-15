@@ -38,63 +38,10 @@ export function DonorManagement() {
     }
   };
 
-  const donors = [
-    {
-      id: '1',
-      name: 'Tata Foundation',
-      email: 'contact@tatafoundation.org',
-      phone: '+91 22 6665 8282',
-      type: 'Corporate',
-      totalDonated: 5000000,
-      lastDonation: '2025-01-15',
-      status: 'Active',
-      tier: 'Platinum',
-      projects: ['Education for All', 'Healthcare Initiative'],
-      avatar: 'https://images.pexels.com/photos/3760067/pexels-photo-3760067.jpeg?auto=compress&cs=tinysrgb&w=60&h=60&dpr=1'
-    },
-    {
-      id: '2',
-      name: 'Infosys Foundation',
-      email: 'foundation@infosys.com',
-      phone: '+91 80 2852 0261',
-      type: 'Corporate',
-      totalDonated: 3500000,
-      lastDonation: '2025-01-10',
-      status: 'Active',
-      tier: 'Gold',
-      projects: ['Healthcare Initiative', 'Rural Development'],
-      avatar: 'https://images.pexels.com/photos/3760067/pexels-photo-3760067.jpeg?auto=compress&cs=tinysrgb&w=60&h=60&dpr=1'
-    },
-    {
-      id: '3',
-      name: 'Azim Premji Foundation',
-      email: 'info@azimpremjifoundation.org',
-      phone: '+91 80 6614 4900',
-      type: 'Foundation',
-      totalDonated: 7500000,
-      lastDonation: '2025-01-08',
-      status: 'Pending',
-      tier: 'Platinum',
-      projects: ['Education for All', 'Rural Development'],
-      avatar: 'https://images.pexels.com/photos/3760067/pexels-photo-3760067.jpeg?auto=compress&cs=tinysrgb&w=60&h=60&dpr=1'
-    },
-    {
-      id: '4',
-      name: 'Bharti Foundation',
-      email: 'contact@bhartifoundation.org',
-      phone: '+91 11 4166 6100',
-      type: 'Foundation',
-      totalDonated: 2800000,
-      lastDonation: '2024-12-20',
-      status: 'Active',
-      tier: 'Silver',
-      projects: ['Education for All'],
-      avatar: 'https://images.pexels.com/photos/3760067/pexels-photo-3760067.jpeg?auto=compress&cs=tinysrgb&w=60&h=60&dpr=1'
-    }
-  ];
+  const donors: any[] = [];
 
-  const totalDonations = donations.length + dbDonors.length;
-  const totalAmount = donations.reduce((sum, d) => sum + d.amount, 0) + dbDonors.reduce((sum, d) => sum + parseFloat(d.amount || 0), 0);
+  const totalDonations = dbDonors.length;
+  const totalAmount = dbDonors.reduce((sum, d) => sum + parseFloat(d.amount || 0), 0);
   const avgDonation = totalDonations > 0 ? totalAmount / totalDonations : 0;
 
   const stats = [
@@ -107,7 +54,7 @@ export function DonorManagement() {
     },
     {
       label: 'Completed',
-      value: donations.filter(d => d.status === 'completed').length.toString(),
+      value: dbDonors.length.toString(),
       change: '+8%',
       icon: Heart,
       color: 'text-green-600'
@@ -146,15 +93,8 @@ export function DonorManagement() {
     }
   };
 
-  const filteredDonations = donations.filter(donation => {
-    const matchesSearch = donation.donor.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         donation.project.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesCategory = selectedCategory === 'all' || donation.type === selectedCategory;
-    return matchesSearch && matchesCategory;
-  });
-
-  // Get unique donor names for suggestions
-  const donorSuggestions = [...new Set(donations.map(d => d.donor))]
+  // Get unique donor names for suggestions from database
+  const donorSuggestions = [...new Set(dbDonors.map(d => d.donor_name))]
     .filter(donor => donor.toLowerCase().includes(searchTerm.toLowerCase()) && searchTerm.length > 0)
     .slice(0, 5);
 
@@ -168,7 +108,9 @@ export function DonorManagement() {
             <p className="text-gray-600">Manage relationships with your supporters</p>
           </div>
           <button 
-            onClick={() => window.location.href = '/add-donation'}
+            onClick={() => {
+              window.location.href = '/add-donation';
+            }}
             className="bg-orange-500 text-white px-6 py-3 rounded-lg font-semibold hover:bg-orange-600 transition-colors flex items-center gap-2"
           >
             <Plus className="w-5 h-5" />
@@ -278,7 +220,23 @@ export function DonorManagement() {
             </div>
           ) : (
             <div className="space-y-4">
-              {/* New Database Donors */}
+              {dbDonors.length === 0 ? (
+                <div className="text-center py-12">
+                  <Gift className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                  <h3 className="text-lg font-medium text-gray-900 mb-2">No donations found</h3>
+                  <p className="text-gray-500 mb-6">Start by adding your first donation to track donor relationships.</p>
+                  <button 
+                    onClick={() => {
+                      window.location.href = '/add-donation';
+                    }}
+                    className="bg-orange-500 text-white px-6 py-3 rounded-lg hover:bg-orange-600 transition-colors"
+                  >
+                    Add First Donation
+                  </button>
+                </div>
+              ) : (
+                <>
+              {/* Database Donors */}
               {dbDonors.map((donor) => (
                 <div key={`db-${donor.id}`} className="flex items-center gap-6 p-6 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
                   <div className="w-16 h-16 rounded-full bg-orange-100 flex items-center justify-center">
@@ -328,53 +286,8 @@ export function DonorManagement() {
                   </div>
                 </div>
               ))}
-              
-              {/* Existing Mock Donations */}
-              {donations.map((donation) => (
-                <div key={`mock-${donation.id}`} className="flex items-center gap-6 p-6 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
-                  <div className="w-16 h-16 rounded-full bg-orange-100 flex items-center justify-center">
-                    <Gift className="w-8 h-8 text-orange-500" />
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-2">
-                      <h3 className="text-lg font-semibold text-gray-900">{donation.donor}</h3>
-                      <span className={`px-2 py-1 text-xs rounded-full ${donation.type === 'recurring' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'}`}>
-                        {donation.type}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-6 text-sm text-gray-600 mb-3">
-                      <div className="flex items-center gap-1">
-                        <Calendar className="w-4 h-4" />
-                        Date: {donation.date}
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <Target className="w-4 h-4" />
-                        Project: {donation.project}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <div className="text-sm">
-                        <span className="text-gray-600">Amount: </span>
-                        <span className="font-semibold text-gray-900 text-lg">₹{donation.amount.toLocaleString()}</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <button className="p-2 text-gray-400 hover:text-gray-600 transition-colors">
-                      <Mail className="w-5 h-5" />
-                    </button>
-                    <button 
-                      onClick={() => {
-                        setSelectedDonor(donation);
-                        setShowModal(true);
-                      }}
-                      className="bg-orange-500 text-white px-4 py-2 rounded-lg hover:bg-orange-600 transition-colors"
-                    >
-                      View Details
-                    </button>
-                  </div>
-                </div>
-              ))}
+                </>
+              )}
             </div>
           )}
         </div>
@@ -388,19 +301,17 @@ export function DonorManagement() {
           </div>
           <div className="p-6">
             <div className="space-y-4">
-              {donors.slice(0, 3).map((donor, index) => (
+              {dbDonors.slice(0, 3).map((donor, index) => (
                 <div key={donor.id} className="flex items-center gap-4 p-4 bg-orange-50 rounded-lg hover:bg-orange-100 transition-colors">
                   <div className="flex items-center justify-center w-8 h-8 rounded-full bg-orange-500 text-white font-bold">
                     {index + 1}
                   </div>
-                  <img
-                    src={donor.avatar}
-                    alt={donor.name}
-                    className="w-10 h-10 rounded-full object-cover border-2 border-orange-200"
-                  />
+                  <div className="w-10 h-10 rounded-full bg-orange-200 flex items-center justify-center">
+                    <Gift className="w-5 h-5 text-orange-600" />
+                  </div>
                   <div className="flex-1">
-                    <h3 className="font-semibold text-gray-900">{donor.name}</h3>
-                    <p className="text-sm text-orange-600">₹{(donor.totalDonated / 100000).toFixed(1)}L donated</p>
+                    <h3 className="font-semibold text-gray-900">{donor.donor_name}</h3>
+                    <p className="text-sm text-orange-600">₹{parseFloat(donor.amount).toLocaleString()} donated</p>
                   </div>
                   <Award className="w-5 h-5 text-orange-500" />
                 </div>
@@ -416,7 +327,7 @@ export function DonorManagement() {
           <div className="p-6">
             <div className="space-y-6">
               <div className="text-center bg-orange-50 p-4 rounded-lg">
-                <div className="text-3xl font-bold text-orange-900 mb-2">₹{(donors.reduce((sum, d) => sum + d.totalDonated, 0) / 100000).toFixed(1)}L</div>
+                <div className="text-3xl font-bold text-orange-900 mb-2">₹{(totalAmount / 100000).toFixed(1)}L</div>
                 <p className="text-orange-600">Total Donations This Year</p>
               </div>
               <div className="space-y-4">
