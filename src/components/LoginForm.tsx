@@ -12,16 +12,25 @@ export function LoginForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     setError('');
     
-    const success = await login(email, password);
-    if (!success) {
-      setError('Invalid email or password. Please try again.');
+    try {
+      const result = await login(email, password);
+      if (!result.success) {
+        setError(result.error || 'Invalid credentials');
+        return false;
+      }
+      // Login successful - force page refresh to show dashboard
+      window.location.href = '/';
+    } catch (error) {
+      setError('Invalid credentials');
+      return false;
     }
   };
 
   const demoAccounts = [
-    { role: 'staff', email: 'priya@ngo.org', name: 'Priya Sharma - Director' },
+    { role: 'staff', email: 'grandsngoindia@ngo.org', name: 'Priya Sharma - Director' },
     { role: 'leadership', email: 'rajesh@ngo.org', name: 'Rajesh Kumar - Executive Director' },
     { role: 'employee', email: 'anita@ngo.org', name: 'Anita Patel - Employee' }
   ];

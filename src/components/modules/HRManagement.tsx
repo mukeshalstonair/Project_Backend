@@ -5,8 +5,10 @@ import {
   Mail, Phone, MapPin, Briefcase,
   TrendingUp, FileText, Settings
 } from 'lucide-react';
+import { useScrollReset } from '../../hooks/useScrollReset';
 
 export function HRManagement() {
+  useScrollReset();
   const [activeTab, setActiveTab] = useState('directory');
 
   const staff = [
@@ -15,7 +17,7 @@ export function HRManagement() {
       name: 'Priya Sharma',
       position: 'Program Manager',
       department: 'Program Management',
-      email: 'priya@ngo.org',
+      email: 'grandsngoindia@ngo.org.org',
       phone: '+91 98765 43210',
       location: 'New Delhi',
       joinDate: '2023-06-15',

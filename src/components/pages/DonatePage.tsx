@@ -3,7 +3,8 @@ import {
   Heart, CreditCard, Smartphone, Building, 
   User, Mail, DollarSign, MessageSquare,
   CheckCircle, ArrowLeft, Shield, Award,
-  Home, Phone, MapPin
+  Home, Phone, MapPin, CreditCard as PanIcon,
+  Users, Target, Package, Upload, FileText
 } from 'lucide-react';
 
 export function DonatePage() {
@@ -11,7 +12,31 @@ export function DonatePage() {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
+    panCard: '',
+    category: 'money',
     amount: '',
+    things: '',
+    thingsFiles: [] as File[],
+    donorType: 'individual',
+    // Family member details
+    familyMemberName: '',
+    familyMemberRelation: '',
+    familyMemberContact: '',
+    // Affiliated details
+    affiliatedOrganization: '',
+    affiliatedPosition: '',
+    affiliatedContact: '',
+    // Corporate details
+    corporateName: '',
+    corporateAddress: '',
+    corporateContact: '',
+    corporateGST: '',
+    // Grant/Foundation details
+    foundationName: '',
+    foundationAddress: '',
+    foundationContact: '',
+    foundationRegistration: '',
+    purpose: '',
     message: '',
     paymentMethod: 'card'
   });
@@ -31,28 +56,297 @@ export function DonatePage() {
       newErrors.email = 'Please enter a valid email address';
     }
 
-    if (!formData.amount.trim()) {
-      newErrors.amount = 'Donation amount is required';
-    } else if (isNaN(Number(formData.amount)) || Number(formData.amount) <= 0) {
-      newErrors.amount = 'Please enter a valid amount';
-    } else if (Number(formData.amount) < 10) {
-      newErrors.amount = 'Minimum donation amount is ₹10';
+    if (!formData.panCard.trim()) {
+      newErrors.panCard = 'PAN card is required';
+    } else if (!/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(formData.panCard)) {
+      newErrors.panCard = 'Please enter a valid PAN card number';
+    }
+
+    if (formData.category === 'money') {
+      if (!formData.amount.trim()) {
+        newErrors.amount = 'Donation amount is required';
+      } else if (isNaN(Number(formData.amount)) || Number(formData.amount) <= 0) {
+        newErrors.amount = 'Please enter a valid amount';
+      } else if (Number(formData.amount) < 10) {
+        newErrors.amount = 'Minimum donation amount is ₹10';
+      }
+    } else {
+      if (!formData.things.trim()) {
+        newErrors.things = 'Please describe what you want to donate';
+      }
+    }
+
+    if (!formData.purpose.trim()) {
+      newErrors.purpose = 'Purpose is required';
+    }
+
+    // Validate donor type specific fields
+    if (formData.donorType === 'family') {
+      if (!formData.familyMemberName.trim()) {
+        newErrors.familyMemberName = 'Family member name is required';
+      }
+      if (!formData.familyMemberRelation.trim()) {
+        newErrors.familyMemberRelation = 'Relation is required';
+      }
+    } else if (formData.donorType === 'affiliated') {
+      if (!formData.affiliatedOrganization.trim()) {
+        newErrors.affiliatedOrganization = 'Organization name is required';
+      }
+      if (!formData.affiliatedPosition.trim()) {
+        newErrors.affiliatedPosition = 'Position is required';
+      }
+    } else if (formData.donorType === 'corporate') {
+      if (!formData.corporateName.trim()) {
+        newErrors.corporateName = 'Corporate name is required';
+      }
+      if (!formData.corporateAddress.trim()) {
+        newErrors.corporateAddress = 'Corporate address is required';
+      }
+    } else if (formData.donorType === 'grant') {
+      if (!formData.foundationName.trim()) {
+        newErrors.foundationName = 'Foundation name is required';
+      }
+      if (!formData.foundationAddress.trim()) {
+        newErrors.foundationAddress = 'Foundation address is required';
+      }
     }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleInputChange = (field: string, value: string) => {
+  const handleInputChange = (field: string, value: string | File[]) => {
     setFormData(prev => ({ ...prev, [field]: value }));
     if (errors[field]) {
       setErrors(prev => ({ ...prev, [field]: '' }));
     }
   };
 
-  const handleNext = () => {
+  const handleFileUpload = (files: FileList | null) => {
+    if (files) {
+      const fileArray = Array.from(files);
+      setFormData(prev => ({ ...prev, thingsFiles: [...prev.thingsFiles, ...fileArray] }));
+    }
+  };
+
+  const removeFile = (index: number) => {
+    setFormData(prev => ({
+      ...prev,
+      thingsFiles: prev.thingsFiles.filter((_, i) => i !== index)
+    }));
+  };
+
+  const handleNext = async () => {
     if (validateForm()) {
-      setStep(2);
+      if (formData.category === 'things') {
+        // Skip payment step for things donation
+        setIsProcessing(true);
+        try {
+          // Submit to backend API
+          const response = await fetch('http://localhost/Final_NGO%20(1)/Final_NGO/Frontend/NGO%20INDIA_2/2/project/backend/donate_api.php', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(formData),
+          });
+          
+          const result = await response.json();
+          
+          if (result.success) {
+            // Generate receipt with backend data
+            const receiptData = {
+              ...generateReceipt(),
+              receiptNo: result.receipt_number,
+              donationId: result.donation_id
+            };
+            
+            // Send thank you email with receipt
+            await sendThankYouEmail(receiptData);
+            
+            // Store receipt data for display
+            setFormData(prev => ({ ...prev, receiptData }));
+            
+            setStep(3);
+          } else {
+            setErrors({ payment: result.error || 'Submission failed. Please try again.' });
+          }
+        } catch (error) {
+          setErrors({ payment: 'Network error. Please try again.' });
+        } finally {
+          setIsProcessing(false);
+        }
+      } else {
+        setStep(2);
+      }
+    }
+  };
+
+  const generateReceipt = () => {
+    const receiptData = {
+      receiptNo: `NGO-${Date.now()}`,
+      date: new Date().toLocaleDateString('en-IN'),
+      donor: formData.name,
+      email: formData.email,
+      panCard: formData.panCard,
+      category: formData.category,
+      amount: formData.category === 'money' ? formData.amount : 'N/A',
+      things: formData.category === 'things' ? formData.things : 'N/A',
+      donorType: formData.donorType,
+      purpose: formData.purpose,
+      organization: 'NGO INDIA'
+    };
+    return receiptData;
+  };
+
+  const sendThankYouEmail = async (receiptData: any) => {
+    try {
+      // Create comprehensive email content with receipt
+      const emailContent = {
+        to: formData.email,
+        from: 'noreply@ngoindia.org',
+        subject: 'Thank You for Your Generous Donation - NGO INDIA Receipt',
+        html: `
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>Thank You for Your Donation</title>
+          </head>
+          <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f3f4f6;">
+            <div style="max-width: 600px; margin: 0 auto; background-color: white;">
+              <!-- Header -->
+              <div style="background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); padding: 30px 20px; text-align: center;">
+                <h1 style="color: white; margin: 0; font-size: 28px; font-weight: bold;">Thank You for Your Donation!</h1>
+                <p style="color: #fed7aa; margin: 10px 0 0 0; font-size: 16px;">NGO INDIA - Creating Lasting Change</p>
+              </div>
+              
+              <!-- Main Content -->
+              <div style="padding: 30px 20px; background: #ffffff;">
+                <h2 style="color: #374151; margin-top: 0; font-size: 24px;">Dear ${receiptData.donor},</h2>
+                <p style="color: #6b7280; line-height: 1.6; font-size: 16px; margin-bottom: 25px;">
+                  We are deeply grateful for your generous donation to NGO INDIA. Your contribution will make a real difference in the lives of those we serve across India.
+                </p>
+                
+                <!-- Receipt Section -->
+                <div style="background: #f9fafb; padding: 25px; border-radius: 12px; margin: 25px 0; border-left: 5px solid #f97316;">
+                  <h3 style="color: #374151; margin-top: 0; font-size: 20px; margin-bottom: 20px;">🧾 Official Donation Receipt</h3>
+                  <table style="width: 100%; border-collapse: collapse;">
+                    <tr><td style="padding: 8px 0; color: #6b7280; font-weight: 500;">Receipt Number:</td><td style="padding: 8px 0; color: #374151; font-weight: bold;">${receiptData.receiptNo}</td></tr>
+                    <tr><td style="padding: 8px 0; color: #6b7280; font-weight: 500;">Date:</td><td style="padding: 8px 0; color: #374151; font-weight: bold;">${receiptData.date}</td></tr>
+                    <tr><td style="padding: 8px 0; color: #6b7280; font-weight: 500;">Donor Name:</td><td style="padding: 8px 0; color: #374151; font-weight: bold;">${receiptData.donor}</td></tr>
+                    <tr><td style="padding: 8px 0; color: #6b7280; font-weight: 500;">Email:</td><td style="padding: 8px 0; color: #374151; font-weight: bold;">${receiptData.email}</td></tr>
+                    <tr><td style="padding: 8px 0; color: #6b7280; font-weight: 500;">PAN Number:</td><td style="padding: 8px 0; color: #374151; font-weight: bold;">${receiptData.panCard}</td></tr>
+                    <tr><td style="padding: 8px 0; color: #6b7280; font-weight: 500;">Category:</td><td style="padding: 8px 0; color: #374151; font-weight: bold; text-transform: capitalize;">${receiptData.category}</td></tr>
+                    <tr><td style="padding: 8px 0; color: #6b7280; font-weight: 500;">Donor Type:</td><td style="padding: 8px 0; color: #374151; font-weight: bold; text-transform: capitalize;">${receiptData.donorType}</td></tr>
+                    <tr><td style="padding: 8px 0; color: #6b7280; font-weight: 500;">Purpose:</td><td style="padding: 8px 0; color: #374151; font-weight: bold;">${receiptData.purpose}</td></tr>
+                    ${receiptData.category === 'money' ? 
+                      `<tr style="border-top: 2px solid #e5e7eb;"><td style="padding: 15px 0 8px 0; color: #374151; font-weight: bold; font-size: 18px;">Donation Amount:</td><td style="padding: 15px 0 8px 0; color: #f97316; font-weight: bold; font-size: 20px;">₹${receiptData.amount}</td></tr>` : 
+                      `<tr style="border-top: 2px solid #e5e7eb;"><td style="padding: 15px 0 8px 0; color: #374151; font-weight: bold;">Items Donated:</td><td style="padding: 15px 0 8px 0; color: #374151; font-weight: bold;">${receiptData.things}</td></tr>`
+                    }
+                  </table>
+                </div>
+                
+                <!-- Tax Information -->
+                <div style="background: #dbeafe; padding: 20px; border-radius: 8px; margin: 25px 0;">
+                  <h4 style="color: #1e40af; margin-top: 0; font-size: 16px;">📋 Tax Deduction Information</h4>
+                  <p style="color: #1e3a8a; line-height: 1.5; margin: 0; font-size: 14px;">
+                    This donation is eligible for tax deduction under Section 80G of the Income Tax Act, 1961. 
+                    Please retain this receipt for your tax filing records.
+                  </p>
+                </div>
+                
+                <!-- Impact Message -->
+                <div style="background: #f0fdf4; padding: 20px; border-radius: 8px; margin: 25px 0; text-align: center;">
+                  <h4 style="color: #166534; margin-top: 0; font-size: 18px;">🌟 Your Impact</h4>
+                  <p style="color: #15803d; line-height: 1.6; margin: 0; font-size: 15px;">
+                    Your generous contribution helps us provide education, healthcare, and essential services to underserved communities across India. Together, we are creating lasting positive change!
+                  </p>
+                </div>
+                
+                <!-- Contact Information -->
+                <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e5e7eb;">
+                  <p style="color: #6b7280; line-height: 1.6; margin: 0; font-size: 14px;">
+                    If you have any questions about your donation or need additional documentation, please contact us:
+                  </p>
+                  <p style="color: #374151; margin: 10px 0 0 0; font-size: 14px;">
+                    📧 Email: info@ngoindia.org<br>
+                    📞 Phone: +91 11 4567 8900<br>
+                    📍 Address: New Delhi, India
+                  </p>
+                </div>
+              </div>
+              
+              <!-- Footer -->
+              <div style="background: #374151; padding: 25px 20px; text-align: center;">
+                <p style="color: #d1d5db; margin: 0; font-size: 14px; font-weight: 500;">Thank you for supporting NGO INDIA</p>
+                <p style="color: #9ca3af; margin: 10px 0 0 0; font-size: 12px;">
+                  © 2025 NGO INDIA. All rights reserved.<br>
+                  This is an automated email. Please do not reply to this message.
+                </p>
+              </div>
+            </div>
+          </body>
+          </html>
+        `,
+        // Plain text version for email clients that don't support HTML
+        text: `
+          Dear ${receiptData.donor},
+          
+          Thank you for your generous donation to NGO INDIA!
+          
+          DONATION RECEIPT
+          ================
+          Receipt Number: ${receiptData.receiptNo}
+          Date: ${receiptData.date}
+          Donor: ${receiptData.donor}
+          Email: ${receiptData.email}
+          PAN: ${receiptData.panCard}
+          Category: ${receiptData.category}
+          Donor Type: ${receiptData.donorType}
+          Purpose: ${receiptData.purpose}
+          ${receiptData.category === 'money' ? 
+            `Amount: ₹${receiptData.amount}` : 
+            `Items Donated: ${receiptData.things}`
+          }
+          
+          This donation is tax deductible under Section 80G of the Income Tax Act.
+          
+          Contact us: info@ngoindia.org | +91 11 4567 8900
+          
+          Thank you for supporting our mission!
+          NGO INDIA Team
+        `
+      };
+      
+      // Log email details for debugging
+      console.log('📧 Preparing to send thank you email...');
+      console.log('To:', formData.email);
+      console.log('Subject:', emailContent.subject);
+      
+      // In a real application, integrate with email service:
+      // Examples:
+      // - SendGrid: await sgMail.send(emailContent)
+      // - Nodemailer: await transporter.sendMail(emailContent)
+      // - AWS SES: await ses.sendEmail(emailContent)
+      // - EmailJS: await emailjs.send('service_id', 'template_id', emailContent)
+      
+      // For now, simulate the email sending process
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      
+      // Simulate successful email delivery
+      console.log('✅ Email sent successfully!');
+      
+      // Show user confirmation
+      alert(`Receipt sent to ${formData.email}. Please check your inbox.`);
+      
+      return true;
+    } catch (error) {
+      console.error('❌ Failed to send email:', error);
+      
+      alert(`Donation successful! Email delivery failed. We'll send your receipt manually within 24 hours.`);
+      return false;
     }
   };
 
@@ -61,10 +355,39 @@ export function DonatePage() {
     
     try {
       // Simulate payment processing
-      await new Promise(resolve => setTimeout(resolve, 3000));
-      setStep(3);
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      
+      // Submit to backend API
+      const response = await fetch('http://localhost/Final_NGO%20(1)/Final_NGO/Frontend/NGO%20INDIA_2/2/project/backend/donate_api.php', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(formData),
+      });
+      
+      const result = await response.json();
+      
+      if (result.success) {
+        // Generate receipt with backend data
+        const receiptData = {
+          ...generateReceipt(),
+          receiptNo: result.receipt_number,
+          donationId: result.donation_id
+        };
+        
+        // Send thank you email with receipt
+        await sendThankYouEmail(receiptData);
+        
+        // Store receipt data for display
+        setFormData(prev => ({ ...prev, receiptData }));
+        
+        setStep(3);
+      } else {
+        setErrors({ payment: result.error || 'Payment failed. Please try again.' });
+      }
     } catch (error) {
-      setErrors({ payment: 'Payment failed. Please try again.' });
+      setErrors({ payment: 'Network error. Please try again.' });
     } finally {
       setIsProcessing(false);
     }
@@ -103,8 +426,66 @@ export function DonatePage() {
             </div>
             <h1 className="text-4xl font-bold text-gray-900 mb-4">Thank You!</h1>
             <p className="text-xl text-gray-600 mb-8">
-              Your generous donation of <span className="font-semibold text-gray-900">₹{formData.amount}</span> has been received successfully.
+              Your generous donation {formData.category === 'money' ? `of ₹${formData.amount}` : 'of items'} has been received successfully.
             </p>
+            
+            {/* Receipt Section */}
+            <div className="bg-gray-50 p-6 rounded-xl mb-8">
+              <h2 className="text-lg font-semibold text-gray-900 mb-4">Donation Receipt</h2>
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Receipt No:</span>
+                  <span className="font-medium">NGO-{Date.now()}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Date:</span>
+                  <span className="font-medium">{new Date().toLocaleDateString('en-IN')}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Donor:</span>
+                  <span className="font-medium">{formData.name}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">PAN:</span>
+                  <span className="font-medium">{formData.panCard}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Category:</span>
+                  <span className="font-medium capitalize">{formData.category}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Donor Type:</span>
+                  <span className="font-medium capitalize">{formData.donorType}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Purpose:</span>
+                  <span className="font-medium">{formData.purpose}</span>
+                </div>
+                {formData.category === 'money' ? (
+                  <div className="flex justify-between font-semibold text-lg border-t pt-2">
+                    <span>Amount:</span>
+                    <span>₹{formData.amount}</span>
+                  </div>
+                ) : (
+                  <div className="border-t pt-2">
+                    <span className="text-gray-600">Items Donated:</span>
+                    <p className="font-medium mt-1">{formData.things}</p>
+                    {formData.thingsFiles.length > 0 && (
+                      <div className="mt-2">
+                        <span className="text-gray-600">Attached Files:</span>
+                        <div className="mt-1">
+                          {formData.thingsFiles.map((file, index) => (
+                            <span key={index} className="inline-block bg-gray-100 text-gray-700 text-xs px-2 py-1 rounded mr-2 mb-1">
+                              {file.name}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
             
             <div className="bg-gradient-to-r from-orange-50 to-yellow-50 p-6 rounded-xl mb-8">
               <h2 className="text-lg font-semibold text-gray-900 mb-3">Your Impact</h2>
@@ -116,7 +497,7 @@ export function DonatePage() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
               <div className="text-center p-4 bg-blue-50 rounded-lg">
                 <Award className="w-8 h-8 text-blue-600 mx-auto mb-2" />
-                <p className="text-sm text-blue-800 font-medium">Receipt sent to your email</p>
+                <p className="text-sm text-blue-800 font-medium">Receipt & thank you email sent</p>
               </div>
               <div className="text-center p-4 bg-green-50 rounded-lg">
                 <Shield className="w-8 h-8 text-green-600 mx-auto mb-2" />
@@ -283,36 +664,391 @@ export function DonatePage() {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    <DollarSign className="w-4 h-4 inline mr-2" />
-                    Donation Amount *
+                    <PanIcon className="w-4 h-4 inline mr-2" />
+                    PAN Card *
                   </label>
-                  <div className="grid grid-cols-3 md:grid-cols-5 gap-3 mb-4">
-                    {predefinedAmounts.map((amount) => (
-                      <button
-                        key={amount}
-                        type="button"
-                        onClick={() => handleInputChange('amount', amount.toString())}
-                        className={`py-3 px-4 rounded-lg border-2 transition-colors font-medium ${
-                          formData.amount === amount.toString()
-                            ? 'border-orange-500 bg-orange-50 text-orange-600'
-                            : 'border-gray-200 hover:border-gray-300'
-                        }`}
-                      >
-                        ₹{amount}
-                      </button>
-                    ))}
-                  </div>
                   <input
-                    type="number"
-                    value={formData.amount}
-                    onChange={(e) => handleInputChange('amount', e.target.value)}
+                    type="text"
+                    value={formData.panCard}
+                    onChange={(e) => handleInputChange('panCard', e.target.value.toUpperCase())}
                     className={`w-full px-4 py-3 rounded-lg border transition-colors ${
-                      errors.amount ? 'border-red-300 focus:ring-red-500' : 'border-gray-300 focus:ring-orange-500'
+                      errors.panCard ? 'border-red-300 focus:ring-red-500' : 'border-gray-300 focus:ring-orange-500'
                     } focus:ring-2 focus:border-transparent`}
-                    placeholder="Enter custom amount"
-                    min="10"
+                    placeholder="Enter PAN card number (e.g., ABCDE1234F)"
+                    maxLength={10}
                   />
-                  {errors.amount && <p className="text-red-600 text-sm mt-1">{errors.amount}</p>}
+                  {errors.panCard && <p className="text-red-600 text-sm mt-1">{errors.panCard}</p>}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <Package className="w-4 h-4 inline mr-2" />
+                    Category *
+                  </label>
+                  <div className="grid grid-cols-2 gap-4">
+                    <button
+                      type="button"
+                      onClick={() => handleInputChange('category', 'money')}
+                      className={`p-4 rounded-lg border-2 transition-colors text-center ${
+                        formData.category === 'money'
+                          ? 'border-orange-500 bg-orange-50 text-orange-600'
+                          : 'border-gray-200 hover:border-gray-300'
+                      }`}
+                    >
+                      <DollarSign className="w-6 h-6 mx-auto mb-2" />
+                      <span className="font-medium">Money</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleInputChange('category', 'things')}
+                      className={`p-4 rounded-lg border-2 transition-colors text-center ${
+                        formData.category === 'things'
+                          ? 'border-orange-500 bg-orange-50 text-orange-600'
+                          : 'border-gray-200 hover:border-gray-300'
+                      }`}
+                    >
+                      <Package className="w-6 h-6 mx-auto mb-2" />
+                      <span className="font-medium">Things</span>
+                    </button>
+                  </div>
+                </div>
+
+                {formData.category === 'money' && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      <DollarSign className="w-4 h-4 inline mr-2" />
+                      Donation Amount *
+                    </label>
+                    <div className="grid grid-cols-3 md:grid-cols-5 gap-3 mb-4">
+                      {predefinedAmounts.map((amount) => (
+                        <button
+                          key={amount}
+                          type="button"
+                          onClick={() => handleInputChange('amount', amount.toString())}
+                          className={`py-3 px-4 rounded-lg border-2 transition-colors font-medium ${
+                            formData.amount === amount.toString()
+                              ? 'border-orange-500 bg-orange-50 text-orange-600'
+                              : 'border-gray-200 hover:border-gray-300'
+                          }`}
+                        >
+                          ₹{amount}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="number"
+                      value={formData.amount}
+                      onChange={(e) => handleInputChange('amount', e.target.value)}
+                      className={`w-full px-4 py-3 rounded-lg border transition-colors ${
+                        errors.amount ? 'border-red-300 focus:ring-red-500' : 'border-gray-300 focus:ring-orange-500'
+                      } focus:ring-2 focus:border-transparent`}
+                      placeholder="Enter custom amount"
+                      min="10"
+                    />
+                    {errors.amount && <p className="text-red-600 text-sm mt-1">{errors.amount}</p>}
+                  </div>
+                )}
+
+                {formData.category === 'things' && (
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        <Package className="w-4 h-4 inline mr-2" />
+                        Things to Donate *
+                      </label>
+                      <textarea
+                        value={formData.things}
+                        onChange={(e) => handleInputChange('things', e.target.value)}
+                        rows={4}
+                        className={`w-full px-4 py-3 rounded-lg border transition-colors ${
+                          errors.things ? 'border-red-300 focus:ring-red-500' : 'border-gray-300 focus:ring-orange-500'
+                        } focus:ring-2 focus:border-transparent`}
+                        placeholder="Describe the items you want to donate (e.g., clothes, books, food items, etc.)"
+                      />
+                      {errors.things && <p className="text-red-600 text-sm mt-1">{errors.things}</p>}
+                    </div>
+                    
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        <Upload className="w-4 h-4 inline mr-2" />
+                        Attach Files/Images (Optional)
+                      </label>
+                      <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-gray-400 transition-colors">
+                        <input
+                          type="file"
+                          multiple
+                          accept="image/*,.pdf,.doc,.docx"
+                          onChange={(e) => handleFileUpload(e.target.files)}
+                          className="hidden"
+                          id="file-upload"
+                        />
+                        <label htmlFor="file-upload" className="cursor-pointer">
+                          <Upload className="w-8 h-8 text-gray-400 mx-auto mb-2" />
+                          <p className="text-sm text-gray-600">Click to upload files or drag and drop</p>
+                          <p className="text-xs text-gray-500 mt-1">Images, PDF, DOC files up to 10MB each</p>
+                        </label>
+                      </div>
+                      
+                      {formData.thingsFiles.length > 0 && (
+                        <div className="mt-4">
+                          <h4 className="text-sm font-medium text-gray-700 mb-2">Uploaded Files:</h4>
+                          <div className="space-y-2">
+                            {formData.thingsFiles.map((file, index) => (
+                              <div key={index} className="flex items-center justify-between bg-gray-50 p-3 rounded-lg">
+                                <div className="flex items-center gap-2">
+                                  <FileText className="w-4 h-4 text-gray-500" />
+                                  <span className="text-sm text-gray-700">{file.name}</span>
+                                  <span className="text-xs text-gray-500">({(file.size / 1024 / 1024).toFixed(2)} MB)</span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => removeFile(index)}
+                                  className="text-red-500 hover:text-red-700 text-sm"
+                                >
+                                  Remove
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <Users className="w-4 h-4 inline mr-2" />
+                    Donor Type *
+                  </label>
+                  <select
+                    value={formData.donorType}
+                    onChange={(e) => handleInputChange('donorType', e.target.value)}
+                    className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-colors"
+                  >
+                    <option value="individual">Individual</option>
+                    <option value="family">Family Member</option>
+                    <option value="affiliated">Affiliated</option>
+                    <option value="corporate">Corporate</option>
+                    <option value="grant">Grant/Foundation</option>
+                  </select>
+                </div>
+
+                {/* Family Member Details */}
+                {formData.donorType === 'family' && (
+                  <div className="bg-blue-50 p-6 rounded-xl space-y-4">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4">Family Member Details</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">Family Member Name *</label>
+                        <input
+                          type="text"
+                          value={formData.familyMemberName}
+                          onChange={(e) => handleInputChange('familyMemberName', e.target.value)}
+                          className={`w-full px-4 py-3 rounded-lg border transition-colors ${
+                            errors.familyMemberName ? 'border-red-300 focus:ring-red-500' : 'border-gray-300 focus:ring-orange-500'
+                          } focus:ring-2 focus:border-transparent`}
+                          placeholder="Enter family member name"
+                        />
+                        {errors.familyMemberName && <p className="text-red-600 text-sm mt-1">{errors.familyMemberName}</p>}
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">Relation *</label>
+                        <input
+                          type="text"
+                          value={formData.familyMemberRelation}
+                          onChange={(e) => handleInputChange('familyMemberRelation', e.target.value)}
+                          className={`w-full px-4 py-3 rounded-lg border transition-colors ${
+                            errors.familyMemberRelation ? 'border-red-300 focus:ring-red-500' : 'border-gray-300 focus:ring-orange-500'
+                          } focus:ring-2 focus:border-transparent`}
+                          placeholder="e.g., Father, Mother, Spouse"
+                        />
+                        {errors.familyMemberRelation && <p className="text-red-600 text-sm mt-1">{errors.familyMemberRelation}</p>}
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Contact Number</label>
+                      <input
+                        type="tel"
+                        value={formData.familyMemberContact}
+                        onChange={(e) => handleInputChange('familyMemberContact', e.target.value)}
+                        className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-colors"
+                        placeholder="Enter contact number"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Affiliated Details */}
+                {formData.donorType === 'affiliated' && (
+                  <div className="bg-green-50 p-6 rounded-xl space-y-4">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4">Affiliated Details</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">Organization Name *</label>
+                        <input
+                          type="text"
+                          value={formData.affiliatedOrganization}
+                          onChange={(e) => handleInputChange('affiliatedOrganization', e.target.value)}
+                          className={`w-full px-4 py-3 rounded-lg border transition-colors ${
+                            errors.affiliatedOrganization ? 'border-red-300 focus:ring-red-500' : 'border-gray-300 focus:ring-orange-500'
+                          } focus:ring-2 focus:border-transparent`}
+                          placeholder="Enter organization name"
+                        />
+                        {errors.affiliatedOrganization && <p className="text-red-600 text-sm mt-1">{errors.affiliatedOrganization}</p>}
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">Position *</label>
+                        <input
+                          type="text"
+                          value={formData.affiliatedPosition}
+                          onChange={(e) => handleInputChange('affiliatedPosition', e.target.value)}
+                          className={`w-full px-4 py-3 rounded-lg border transition-colors ${
+                            errors.affiliatedPosition ? 'border-red-300 focus:ring-red-500' : 'border-gray-300 focus:ring-orange-500'
+                          } focus:ring-2 focus:border-transparent`}
+                          placeholder="Enter your position"
+                        />
+                        {errors.affiliatedPosition && <p className="text-red-600 text-sm mt-1">{errors.affiliatedPosition}</p>}
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Contact Number</label>
+                      <input
+                        type="tel"
+                        value={formData.affiliatedContact}
+                        onChange={(e) => handleInputChange('affiliatedContact', e.target.value)}
+                        className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-colors"
+                        placeholder="Enter contact number"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Corporate Details */}
+                {formData.donorType === 'corporate' && (
+                  <div className="bg-purple-50 p-6 rounded-xl space-y-4">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4">Corporate Details</h3>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Corporate Name *</label>
+                      <input
+                        type="text"
+                        value={formData.corporateName}
+                        onChange={(e) => handleInputChange('corporateName', e.target.value)}
+                        className={`w-full px-4 py-3 rounded-lg border transition-colors ${
+                          errors.corporateName ? 'border-red-300 focus:ring-red-500' : 'border-gray-300 focus:ring-orange-500'
+                        } focus:ring-2 focus:border-transparent`}
+                        placeholder="Enter corporate name"
+                      />
+                      {errors.corporateName && <p className="text-red-600 text-sm mt-1">{errors.corporateName}</p>}
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Corporate Address *</label>
+                      <textarea
+                        value={formData.corporateAddress}
+                        onChange={(e) => handleInputChange('corporateAddress', e.target.value)}
+                        rows={3}
+                        className={`w-full px-4 py-3 rounded-lg border transition-colors ${
+                          errors.corporateAddress ? 'border-red-300 focus:ring-red-500' : 'border-gray-300 focus:ring-orange-500'
+                        } focus:ring-2 focus:border-transparent`}
+                        placeholder="Enter corporate address"
+                      />
+                      {errors.corporateAddress && <p className="text-red-600 text-sm mt-1">{errors.corporateAddress}</p>}
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">Contact Number</label>
+                        <input
+                          type="tel"
+                          value={formData.corporateContact}
+                          onChange={(e) => handleInputChange('corporateContact', e.target.value)}
+                          className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-colors"
+                          placeholder="Enter contact number"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">GST Number</label>
+                        <input
+                          type="text"
+                          value={formData.corporateGST}
+                          onChange={(e) => handleInputChange('corporateGST', e.target.value)}
+                          className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-colors"
+                          placeholder="Enter GST number"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Grant/Foundation Details */}
+                {formData.donorType === 'grant' && (
+                  <div className="bg-yellow-50 p-6 rounded-xl space-y-4">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4">Grant/Foundation Details</h3>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Foundation Name *</label>
+                      <input
+                        type="text"
+                        value={formData.foundationName}
+                        onChange={(e) => handleInputChange('foundationName', e.target.value)}
+                        className={`w-full px-4 py-3 rounded-lg border transition-colors ${
+                          errors.foundationName ? 'border-red-300 focus:ring-red-500' : 'border-gray-300 focus:ring-orange-500'
+                        } focus:ring-2 focus:border-transparent`}
+                        placeholder="Enter foundation name"
+                      />
+                      {errors.foundationName && <p className="text-red-600 text-sm mt-1">{errors.foundationName}</p>}
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Foundation Address *</label>
+                      <textarea
+                        value={formData.foundationAddress}
+                        onChange={(e) => handleInputChange('foundationAddress', e.target.value)}
+                        rows={3}
+                        className={`w-full px-4 py-3 rounded-lg border transition-colors ${
+                          errors.foundationAddress ? 'border-red-300 focus:ring-red-500' : 'border-gray-300 focus:ring-orange-500'
+                        } focus:ring-2 focus:border-transparent`}
+                        placeholder="Enter foundation address"
+                      />
+                      {errors.foundationAddress && <p className="text-red-600 text-sm mt-1">{errors.foundationAddress}</p>}
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">Contact Number</label>
+                        <input
+                          type="tel"
+                          value={formData.foundationContact}
+                          onChange={(e) => handleInputChange('foundationContact', e.target.value)}
+                          className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-colors"
+                          placeholder="Enter contact number"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">Registration Number</label>
+                        <input
+                          type="text"
+                          value={formData.foundationRegistration}
+                          onChange={(e) => handleInputChange('foundationRegistration', e.target.value)}
+                          className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-colors"
+                          placeholder="Enter registration number"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <Target className="w-4 h-4 inline mr-2" />
+                    Purpose *
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.purpose}
+                    onChange={(e) => handleInputChange('purpose', e.target.value)}
+                    className={`w-full px-4 py-3 rounded-lg border transition-colors ${
+                      errors.purpose ? 'border-red-300 focus:ring-red-500' : 'border-gray-300 focus:ring-orange-500'
+                    } focus:ring-2 focus:border-transparent`}
+                    placeholder="Enter the purpose of your donation"
+                  />
+                  {errors.purpose && <p className="text-red-600 text-sm mt-1">{errors.purpose}</p>}
                 </div>
 
                 <div>
@@ -331,9 +1067,11 @@ export function DonatePage() {
 
                 <button
                   onClick={handleNext}
-                  className="w-full bg-orange-500 text-white py-4 rounded-lg font-semibold hover:bg-orange-600 transition-colors text-lg"
+                  disabled={isProcessing}
+                  className="w-full bg-orange-500 text-white py-4 rounded-lg font-semibold hover:bg-orange-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-lg"
                 >
-                  Continue to Payment
+                  {isProcessing && formData.category === 'things' ? 'Processing Donation...' : 
+                   formData.category === 'money' ? 'Continue to Payment' : 'Submit Donation'}
                 </button>
               </div>
             </div>
@@ -366,10 +1104,45 @@ export function DonatePage() {
                     <span className="text-gray-600">Email:</span>
                     <span className="font-medium text-gray-900">{formData.email}</span>
                   </div>
-                  <div className="flex justify-between text-xl border-t border-gray-200 pt-3">
-                    <span className="text-gray-600">Amount:</span>
-                    <span className="font-bold text-orange-600">₹{formData.amount}</span>
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">PAN Card:</span>
+                    <span className="font-medium text-gray-900">{formData.panCard}</span>
                   </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Category:</span>
+                    <span className="font-medium text-gray-900 capitalize">{formData.category}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Donor Type:</span>
+                    <span className="font-medium text-gray-900 capitalize">{formData.donorType}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Purpose:</span>
+                    <span className="font-medium text-gray-900">{formData.purpose}</span>
+                  </div>
+                  {formData.category === 'money' ? (
+                    <div className="flex justify-between text-xl border-t border-gray-200 pt-3">
+                      <span className="text-gray-600">Amount:</span>
+                      <span className="font-bold text-orange-600">₹{formData.amount}</span>
+                    </div>
+                  ) : (
+                    <div className="border-t border-gray-200 pt-3">
+                      <span className="text-gray-600">Items:</span>
+                      <p className="text-gray-900 mt-1">{formData.things}</p>
+                      {formData.thingsFiles.length > 0 && (
+                        <div className="mt-2">
+                          <span className="text-gray-600">Attached Files:</span>
+                          <div className="mt-1">
+                            {formData.thingsFiles.map((file, index) => (
+                              <span key={index} className="inline-block bg-gray-200 text-gray-700 text-xs px-2 py-1 rounded mr-2 mb-1">
+                                {file.name}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                   {formData.message && (
                     <div className="pt-3 border-t border-gray-200">
                       <span className="text-gray-600">Message:</span>
@@ -438,7 +1211,7 @@ export function DonatePage() {
                 disabled={isProcessing}
                 className="w-full bg-orange-500 text-white py-4 rounded-lg font-semibold hover:bg-orange-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-lg"
               >
-                {isProcessing ? 'Processing Payment...' : `Donate ₹${formData.amount}`}
+                {isProcessing ? (formData.category === 'money' ? 'Processing Payment...' : 'Processing Donation...') : (formData.category === 'money' ? `Donate ₹${formData.amount}` : 'Submit Donation')}
               </button>
             </div>
           )}

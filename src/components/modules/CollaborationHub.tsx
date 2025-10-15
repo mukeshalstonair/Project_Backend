@@ -1,15 +1,40 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Network, Users, MessageSquare, Calendar, 
   Star, Award, MapPin, ExternalLink,
   Plus, Search, Filter, Heart, Share2
 } from 'lucide-react';
+import { useScrollReset } from '../../hooks/useScrollReset';
 
 export function CollaborationHub() {
+  useScrollReset();
   const [activeTab, setActiveTab] = useState('network');
   const [searchTerm, setSearchTerm] = useState('');
+  const [dbNetworks, setDbNetworks] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const partnerNGOs = [
+  useEffect(() => {
+    fetchNetworks();
+  }, []);
+
+  const fetchNetworks = async () => {
+    try {
+      const response = await fetch('http://localhost/Final_NGO%20(1)/Final_NGO/Frontend/NGO%20INDIA_2/2/project/backend/get_networks_api.php');
+      const result = await response.json();
+      if (result.success) {
+        setDbNetworks(result.networks);
+      }
+    } catch (error) {
+      console.error('Error fetching networks:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Load saved networks from localStorage
+  const savedNetworks = JSON.parse(localStorage.getItem('partnerNGOs') || '[]');
+  
+  const defaultNGOs = [
     {
       id: '1',
       name: 'Akshaya Patra Foundation',
@@ -20,7 +45,8 @@ export function CollaborationHub() {
       projects: 45,
       description: 'Providing nutritious meals to school children across India',
       avatar: 'https://images.pexels.com/photos/6646917/pexels-photo-6646917.jpeg?auto=compress&cs=tinysrgb&w=60&h=60&dpr=1',
-      verified: true
+      verified: true,
+      whatsapp: '919876543210' // Example number
     },
     {
       id: '2',
@@ -32,7 +58,8 @@ export function CollaborationHub() {
       projects: 32,
       description: 'Improving quality of education for underprivileged children',
       avatar: 'https://images.pexels.com/photos/6646917/pexels-photo-6646917.jpeg?auto=compress&cs=tinysrgb&w=60&h=60&dpr=1',
-      verified: true
+      verified: true,
+      whatsapp: '919812345678'
     },
     {
       id: '3',
@@ -44,9 +71,27 @@ export function CollaborationHub() {
       projects: 28,
       description: 'Empowering underprivileged children through education and healthcare',
       avatar: 'https://images.pexels.com/photos/6646917/pexels-photo-6646917.jpeg?auto=compress&cs=tinysrgb&w=60&h=60&dpr=1',
-      verified: true
+      verified: true,
+      whatsapp: '919700123456'
     }
   ];
+  
+  // Combine database networks with default NGOs
+  const combinedNetworks = dbNetworks.map(network => ({
+    id: network.id.toString(),
+    name: network.ngo_name,
+    location: network.location || 'Not specified',
+    focus: network.focus_area || 'General',
+    rating: parseFloat(network.rating || 4.5),
+    members: parseInt(network.members || 0),
+    projects: parseInt(network.projects || 0),
+    description: network.description || 'No description available',
+    avatar: network.logo || 'https://images.pexels.com/photos/6646917/pexels-photo-6646917.jpeg?auto=compress&cs=tinysrgb&w=60&h=60&dpr=1',
+    verified: network.verified || false,
+    whatsapp: network.phone || ''
+  }));
+  
+  const partnerNGOs = [...combinedNetworks, ...savedNetworks, ...defaultNGOs];
 
   const successStories = [
     {
@@ -168,6 +213,44 @@ export function CollaborationHub() {
     }
   ];
 
+  // WhatsApp redirect function
+  const openWhatsApp = (ngo: any) => {
+    window.location.href = `/whatsapp-communication?ngo=${ngo.id}&name=${encodeURIComponent(ngo.name)}`;
+  };
+
+  // Download function
+  const downloadResource = (resource: any) => {
+    // Create PDF content
+    const pdfContent = `
+${resource.title}
+
+Type: ${resource.type}
+Shared by: ${resource.sharedBy}
+Date: ${resource.date}
+Rating: ${resource.rating}/5
+Downloads: ${resource.downloads}
+
+Description:
+This is a ${resource.type.toLowerCase()} resource shared by ${resource.sharedBy}. 
+It has been downloaded ${resource.downloads} times and has a rating of ${resource.rating} out of 5.
+
+For more information, please contact the sharing organization.
+
+Generated on: ${new Date().toLocaleDateString()}
+    `;
+    
+    // Create blob and download
+    const blob = new Blob([pdfContent], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${resource.title.replace(/[^a-z0-9]/gi, '_').toLowerCase()}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   const renderNetworkTab = () => (
     <div className="space-y-6">
       <div className="flex items-center gap-4 mb-6">
@@ -187,8 +270,14 @@ export function CollaborationHub() {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {partnerNGOs.map((ngo) => (
+      {loading ? (
+        <div className="text-center py-8">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-500 mx-auto"></div>
+          <p className="text-gray-500 mt-2">Loading networks...</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {partnerNGOs.map((ngo) => (
           <div key={ngo.id} className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
             <div className="flex items-start gap-4 mb-4">
               <img
@@ -230,7 +319,7 @@ export function CollaborationHub() {
             </div>
 
             <div className="flex items-center gap-2 mb-4">
-              {ngo.focus.split(', ').map((focus, index) => (
+              {ngo.focus.split(', ').map((focus: string, index: number) => (
                 <span key={index} className="px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded-full">
                   {focus}
                 </span>
@@ -238,7 +327,10 @@ export function CollaborationHub() {
             </div>
 
             <div className="flex items-center gap-2">
-              <button className="flex-1 bg-orange-500 text-white py-2 rounded-lg hover:bg-orange-600 transition-colors">
+              <button
+                className="flex-1 bg-orange-500 text-white py-2 rounded-lg hover:bg-orange-600 transition-colors"
+                onClick={() => openWhatsApp(ngo)}
+              >
                 Connect
               </button>
               <button className="p-2 text-gray-400 hover:text-gray-600 transition-colors">
@@ -246,118 +338,9 @@ export function CollaborationHub() {
               </button>
             </div>
           </div>
-        ))}
-      </div>
-    </div>
-  );
-
-  const renderSuccessStoriesTab = () => (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-      {successStories.map((story) => (
-        <div key={story.id} className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-          <img
-            src={story.image}
-            alt={story.title}
-            className="w-full h-48 object-cover"
-          />
-          <div className="p-6">
-            <h3 className="font-semibold text-gray-900 mb-2">{story.title}</h3>
-            <p className="text-sm text-gray-600 mb-3">{story.impact}</p>
-            <div className="flex items-center gap-4 text-sm text-gray-500 mb-4">
-              <div className="flex items-center gap-1">
-                <MapPin className="w-4 h-4" />
-                {story.location}
-              </div>
-              <div className="flex items-center gap-1">
-                <Calendar className="w-4 h-4" />
-                {story.date}
-              </div>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-gray-900">{story.ngo}</span>
-              <button className="text-orange-500 hover:text-orange-600 transition-colors">
-                <ExternalLink className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
+          ))}
         </div>
-      ))}
-    </div>
-  );
-
-  const renderEventsTab = () => (
-    <div className="space-y-4">
-      {upcomingEvents.map((event) => (
-        <div key={event.id} className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-          <div className="flex items-start justify-between">
-            <div className="flex-1">
-              <h3 className="font-semibold text-gray-900 mb-2">{event.title}</h3>
-              <div className="flex items-center gap-6 text-sm text-gray-600 mb-3">
-                <div className="flex items-center gap-1">
-                  <Calendar className="w-4 h-4" />
-                  {event.date} at {event.time}
-                </div>
-                <div className="flex items-center gap-1">
-                  <MapPin className="w-4 h-4" />
-                  {event.location}
-                </div>
-                <div className="flex items-center gap-1">
-                  <Users className="w-4 h-4" />
-                  {event.attendees} attendees
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className={`px-2 py-1 text-xs rounded-full ${
-                  event.type === 'Conference' ? 'bg-blue-100 text-blue-800' :
-                  event.type === 'Workshop' ? 'bg-green-100 text-green-800' :
-                  'bg-purple-100 text-purple-800'
-                }`}>
-                  {event.type}
-                </span>
-                <span className="text-sm text-gray-500">by {event.organizer}</span>
-              </div>
-            </div>
-            <button className="bg-orange-500 text-white px-4 py-2 rounded-lg hover:bg-orange-600 transition-colors">
-              Register
-            </button>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-
-  const renderResourcesTab = () => (
-    <div className="space-y-4">
-      {resources.map((resource) => (
-        <div key={resource.id} className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-          <div className="flex items-start justify-between">
-            <div className="flex-1">
-              <div className="flex items-center gap-3 mb-2">
-                <h3 className="font-semibold text-gray-900">{resource.title}</h3>
-                <span className={`px-2 py-1 text-xs rounded-full ${
-                  resource.type === 'Template' ? 'bg-blue-100 text-blue-800' :
-                  resource.type === 'Guide' ? 'bg-green-100 text-green-800' :
-                  'bg-purple-100 text-purple-800'
-                }`}>
-                  {resource.type}
-                </span>
-              </div>
-              <div className="flex items-center gap-6 text-sm text-gray-600 mb-3">
-                <div className="flex items-center gap-1">
-                  <Star className="w-4 h-4 text-yellow-500" />
-                  {resource.rating} rating
-                </div>
-                <div>{resource.downloads} downloads</div>
-                <div>Shared by {resource.sharedBy}</div>
-              </div>
-              <div className="text-sm text-gray-500">Added on {resource.date}</div>
-            </div>
-            <button className="bg-orange-500 text-white px-4 py-2 rounded-lg hover:bg-orange-600 transition-colors">
-              Download
-            </button>
-          </div>
-        </div>
-      ))}
+      )}
     </div>
   );
 
@@ -370,7 +353,10 @@ export function CollaborationHub() {
             <h1 className="text-3xl font-bold text-gray-900 mb-2">NGO Collaboration Hub</h1>
             <p className="text-gray-600">Connect, collaborate, and share resources with fellow NGOs</p>
           </div>
-          <button className="bg-orange-500 text-white px-6 py-3 rounded-lg font-semibold hover:bg-orange-600 transition-colors flex items-center gap-2">
+          <button 
+            onClick={() => window.location.href = '/join-network'}
+            className="bg-orange-500 text-white px-6 py-3 rounded-lg font-semibold hover:bg-orange-600 transition-colors flex items-center gap-2"
+          >
             <Plus className="w-5 h-5" />
             Join Network
           </button>
@@ -382,7 +368,29 @@ export function CollaborationHub() {
         {stats.map((stat, index) => {
           const Icon = stat.icon;
           return (
-            <div key={index} className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+            <div 
+              key={index} 
+              className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 cursor-pointer hover:shadow-md transition-shadow"
+              onClick={() => {
+                if (stat.label === 'Resources Shared') {
+                  setActiveTab('resources');
+                  setTimeout(() => {
+                    const element = document.getElementById('section-resources');
+                    if (element) {
+                      element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                  }, 100);
+                } else if (stat.label === 'Success Stories') {
+                  setActiveTab('stories');
+                  setTimeout(() => {
+                    const element = document.getElementById('section-stories');
+                    if (element) {
+                      element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                  }, 100);
+                }
+              }}
+            >
               <div className="flex items-center gap-4">
                 <div className={`p-3 rounded-lg bg-gray-50 ${stat.color}`}>
                   <Icon className="w-6 h-6" />
@@ -411,7 +419,15 @@ export function CollaborationHub() {
               return (
                 <button
                   key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    setTimeout(() => {
+                      const element = document.getElementById(`section-${tab.id}`);
+                      if (element) {
+                        element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }
+                    }, 100);
+                  }}
                   className={`flex-1 flex items-center justify-center gap-2 px-6 py-4 text-sm font-medium transition-colors ${
                     activeTab === tab.id
                       ? 'border-b-2 border-orange-500 text-orange-600'
@@ -427,10 +443,117 @@ export function CollaborationHub() {
         </div>
         
         <div className="p-6">
-          {activeTab === 'network' && renderNetworkTab()}
-          {activeTab === 'stories' && renderSuccessStoriesTab()}
-          {activeTab === 'events' && renderEventsTab()}
-          {activeTab === 'resources' && renderResourcesTab()}
+          {activeTab === 'network' && <div id="section-network">{renderNetworkTab()}</div>}
+          {activeTab === 'stories' && (
+            <div id="section-stories" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {successStories.map((story) => (
+                <div key={story.id} className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                  <img
+                    src={story.image}
+                    alt={story.title}
+                    className="w-full h-48 object-cover"
+                  />
+                  <div className="p-6">
+                    <h3 className="font-semibold text-gray-900 mb-2">{story.title}</h3>
+                    <p className="text-sm text-gray-600 mb-3">{story.impact}</p>
+                    <div className="flex items-center gap-4 text-sm text-gray-500 mb-4">
+                      <div className="flex items-center gap-1">
+                        <MapPin className="w-4 h-4" />
+                        {story.location}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Calendar className="w-4 h-4" />
+                        {story.date}
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-gray-900">{story.ngo}</span>
+                      <button className="text-orange-500 hover:text-orange-600 transition-colors">
+                        <ExternalLink className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {activeTab === 'events' && (
+            <div id="section-events" className="space-y-4">
+              {upcomingEvents.map((event) => (
+                <div key={event.id} className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <h3 className="font-semibold text-gray-900 mb-2">{event.title}</h3>
+                      <div className="flex items-center gap-6 text-sm text-gray-600 mb-3">
+                        <div className="flex items-center gap-1">
+                          <Calendar className="w-4 h-4" />
+                          {event.date} at {event.time}
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <MapPin className="w-4 h-4" />
+                          {event.location}
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <Users className="w-4 h-4" />
+                          {event.attendees} attendees
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className={`px-2 py-1 text-xs rounded-full ${
+                          event.type === 'Conference' ? 'bg-blue-100 text-blue-800' :
+                          event.type === 'Workshop' ? 'bg-green-100 text-green-800' :
+                          'bg-purple-100 text-purple-800'
+                        }`}>
+                          {event.type}
+                        </span>
+                        <span className="text-sm text-gray-500">by {event.organizer}</span>
+                      </div>
+                    </div>
+                    <button className="bg-orange-500 text-white px-4 py-2 rounded-lg hover:bg-orange-600 transition-colors">
+                      Register
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {activeTab === 'resources' && (
+            <div id="section-resources" className="space-y-4">
+              {resources.map((resource) => (
+                <div key={resource.id} className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-3 mb-2">
+                        <h3 className="font-semibold text-gray-900">{resource.title}</h3>
+                        <span className={`px-2 py-1 text-xs rounded-full ${
+                          resource.type === 'Template' ? 'bg-blue-100 text-blue-800' :
+                          resource.type === 'Guide' ? 'bg-green-100 text-green-800' :
+                          'bg-purple-100 text-purple-800'
+                        }`}>
+                          {resource.type}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-6 text-sm text-gray-600 mb-3">
+                        <div className="flex items-center gap-1">
+                          <Star className="w-4 h-4 text-yellow-500" />
+                          {resource.rating} rating
+                        </div>
+                        <div>{resource.downloads} downloads</div>
+                        <div>Shared by {resource.sharedBy}</div>
+                      </div>
+                      <div className="text-sm text-gray-500">Added on {resource.date}</div>
+                    </div>
+                    <button 
+                      onClick={() => downloadResource(resource)}
+                      className="bg-orange-500 text-white px-4 py-2 rounded-lg hover:bg-orange-600 transition-colors"
+                    >
+                      Download
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

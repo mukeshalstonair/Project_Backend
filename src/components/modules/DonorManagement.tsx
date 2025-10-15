@@ -1,15 +1,42 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Users, Plus, Search, Filter, Mail, Phone, 
-  Calendar, DollarSign, TrendingUp, Heart,
+  Calendar, IndianRupee, TrendingUp, Heart,
   Star, Award, Gift, Target
 } from 'lucide-react';
 import { useDashboard } from '../../contexts/DashboardContext';
+import { useScrollReset } from '../../hooks/useScrollReset';
 
 export function DonorManagement() {
+  useScrollReset();
   const { donations } = useDashboard();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [dbDonors, setDbDonors] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedDonor, setSelectedDonor] = useState<any>(null);
+  const [showModal, setShowModal] = useState(false);
+  const [sortBy, setSortBy] = useState('date');
+  const [filterStatus, setFilterStatus] = useState('all');
+
+  useEffect(() => {
+    fetchDonors();
+  }, []);
+
+  const fetchDonors = async () => {
+    try {
+      const response = await fetch('http://localhost/Final_NGO%20(1)/Final_NGO/Frontend/NGO%20INDIA_2/2/project/backend/get_donors_api.php');
+      const result = await response.json();
+      if (result.success) {
+        setDbDonors(result.donors);
+      }
+    } catch (error) {
+      console.error('Error fetching donors:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const donors = [
     {
@@ -66,31 +93,35 @@ export function DonorManagement() {
     }
   ];
 
+  const totalDonations = donations.length + dbDonors.length;
+  const totalAmount = donations.reduce((sum, d) => sum + d.amount, 0) + dbDonors.reduce((sum, d) => sum + parseFloat(d.amount || 0), 0);
+  const avgDonation = totalDonations > 0 ? totalAmount / totalDonations : 0;
+
   const stats = [
     {
-      label: 'Total Donors',
-      value: donors.length.toString(),
+      label: 'Total Donations',
+      value: totalDonations.toString(),
       change: '+12%',
-      icon: Users,
+      icon: Gift,
       color: 'text-blue-600'
     },
     {
-      label: 'Active Donors',
-      value: donors.filter(d => d.status === 'Active').length.toString(),
+      label: 'Completed',
+      value: donations.filter(d => d.status === 'completed').length.toString(),
       change: '+8%',
       icon: Heart,
       color: 'text-green-600'
     },
     {
-      label: 'Avg. Donation',
-      value: `₹${(donors.reduce((sum, d) => sum + d.totalDonated, 0) / donors.length / 100000).toFixed(1)}L`,
+      label: 'Total Amount',
+      value: `₹${(totalAmount / 100000).toFixed(1)}L`,
       change: '+15%',
-      icon: DollarSign,
+      icon: IndianRupee,
       color: 'text-orange-600'
     },
     {
-      label: 'Retention Rate',
-      value: '85%',
+      label: 'Avg. Donation',
+      value: `₹${avgDonation.toLocaleString()}`,
       change: '+3%',
       icon: TrendingUp,
       color: 'text-purple-600'
@@ -115,12 +146,17 @@ export function DonorManagement() {
     }
   };
 
-  const filteredDonors = donors.filter(donor => {
-    const matchesSearch = donor.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         donor.email.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesCategory = selectedCategory === 'all' || donor.type.toLowerCase() === selectedCategory;
+  const filteredDonations = donations.filter(donation => {
+    const matchesSearch = donation.donor.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         donation.project.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesCategory = selectedCategory === 'all' || donation.type === selectedCategory;
     return matchesSearch && matchesCategory;
   });
+
+  // Get unique donor names for suggestions
+  const donorSuggestions = [...new Set(donations.map(d => d.donor))]
+    .filter(donor => donor.toLowerCase().includes(searchTerm.toLowerCase()) && searchTerm.length > 0)
+    .slice(0, 5);
 
   return (
     <div className="p-8 max-w-7xl mx-auto">
@@ -131,7 +167,10 @@ export function DonorManagement() {
             <h1 className="text-3xl font-bold text-gray-900 mb-2">Donor Management</h1>
             <p className="text-gray-600">Manage relationships with your supporters</p>
           </div>
-          <button className="bg-orange-500 text-white px-6 py-3 rounded-lg font-semibold hover:bg-orange-600 transition-colors flex items-center gap-2">
+          <button 
+            onClick={() => window.location.href = '/add-donation'}
+            className="bg-orange-500 text-white px-6 py-3 rounded-lg font-semibold hover:bg-orange-600 transition-colors flex items-center gap-2"
+          >
             <Plus className="w-5 h-5" />
             Add Donor
           </button>
@@ -167,153 +206,294 @@ export function DonorManagement() {
                 type="text"
                 placeholder="Search donors..."
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setShowSuggestions(e.target.value.length > 0);
+                }}
+                onFocus={() => setShowSuggestions(searchTerm.length > 0)}
+                onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
                 className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
               />
+              {showSuggestions && donorSuggestions.length > 0 && (
+                <div className="absolute top-full left-0 right-0 bg-white border border-gray-300 rounded-lg shadow-lg z-10 mt-1">
+                  {donorSuggestions.map((donor, index) => (
+                    <button
+                      key={index}
+                      onClick={() => {
+                        setSearchTerm(donor);
+                        setShowSuggestions(false);
+                      }}
+                      className="w-full text-left px-4 py-3 hover:bg-gray-50 border-b border-gray-100 last:border-b-0"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 bg-orange-100 rounded-full flex items-center justify-center">
+                          <Gift className="w-4 h-4 text-orange-500" />
+                        </div>
+                        <span className="font-medium">{donor}</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
               className="px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
             >
-              <option value="all">All Categories</option>
-              <option value="corporate">Corporate</option>
-              <option value="foundation">Foundation</option>
-              <option value="individual">Individual</option>
+              <option value="all">All Types</option>
+              <option value="one-time">One-time</option>
+              <option value="recurring">Recurring</option>
             </select>
-            <button className="flex items-center gap-2 px-6 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className="px-4 py-3 border border-orange-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+            >
+              <option value="date">Sort by Date</option>
+              <option value="amount">Sort by Amount</option>
+              <option value="name">Sort by Name</option>
+            </select>
+            <button 
+              onClick={() => fetchDonors()}
+              className="flex items-center gap-2 px-6 py-3 bg-orange-100 text-orange-700 rounded-lg hover:bg-orange-200 transition-colors"
+            >
               <Filter className="w-5 h-5" />
-              More Filters
+              Refresh
             </button>
           </div>
         </div>
       </div>
 
-      {/* Donors List */}
+      {/* Donations List */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100">
         <div className="p-6 border-b border-gray-100">
-          <h2 className="text-xl font-semibold text-gray-900">Donor Directory</h2>
+          <h2 className="text-xl font-semibold text-gray-900">Recent Donations</h2>
         </div>
         <div className="p-6">
-          <div className="space-y-4">
-            {filteredDonors.map((donor) => (
-              <div key={donor.id} className="flex items-center gap-6 p-6 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
-                <img
-                  src={donor.avatar}
-                  alt={donor.name}
-                  className="w-16 h-16 rounded-full object-cover"
-                />
-                <div className="flex-1">
-                  <div className="flex items-center gap-3 mb-2">
-                    <h3 className="text-lg font-semibold text-gray-900">{donor.name}</h3>
-                    <span className={`px-2 py-1 text-xs rounded-full ${getTierColor(donor.tier)}`}>
-                      {donor.tier}
-                    </span>
-                    <span className={`px-2 py-1 text-xs rounded-full ${getStatusColor(donor.status)}`}>
-                      {donor.status}
-                    </span>
+          {loading ? (
+            <div className="text-center py-8">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-500 mx-auto"></div>
+              <p className="text-gray-500 mt-2">Loading donors...</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {/* New Database Donors */}
+              {dbDonors.map((donor) => (
+                <div key={`db-${donor.id}`} className="flex items-center gap-6 p-6 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+                  <div className="w-16 h-16 rounded-full bg-orange-100 flex items-center justify-center">
+                    <Gift className="w-8 h-8 text-orange-500" />
                   </div>
-                  <div className="flex items-center gap-6 text-sm text-gray-600 mb-3">
-                    <div className="flex items-center gap-1">
-                      <Mail className="w-4 h-4" />
-                      {donor.email}
+                  <div className="flex-1">
+                    <div className="flex items-center gap-3 mb-2">
+                      <h3 className="text-lg font-semibold text-gray-900">{donor.donor_name}</h3>
+                      <span className="px-2 py-1 text-xs rounded-full bg-orange-100 text-orange-800">
+                        {donor.donation_type}
+                      </span>
                     </div>
-                    <div className="flex items-center gap-1">
-                      <Phone className="w-4 h-4" />
-                      {donor.phone}
+                    <div className="flex items-center gap-6 text-sm text-gray-600 mb-3">
+                      <div className="flex items-center gap-1">
+                        <Mail className="w-4 h-4" />
+                        {donor.donor_email || 'No email'}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Calendar className="w-4 h-4" />
+                        {new Date(donor.created_at).toLocaleDateString()}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Target className="w-4 h-4" />
+                        {donor.purpose || 'General Fund'}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1">
-                      <Calendar className="w-4 h-4" />
-                      Last: {donor.lastDonation}
+                    <div className="flex items-center gap-4">
+                      <div className="text-sm">
+                        <span className="text-gray-600">Amount: </span>
+                        <span className="font-semibold text-gray-900 text-lg">₹{parseFloat(donor.amount).toLocaleString()}</span>
+                      </div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-4">
-                    <div className="text-sm">
-                      <span className="text-gray-600">Total Donated: </span>
-                      <span className="font-semibold text-gray-900">₹{(donor.totalDonated / 100000).toFixed(1)}L</span>
-                    </div>
-                    <div className="text-sm">
-                      <span className="text-gray-600">Projects: </span>
-                      <span className="font-medium text-gray-900">{donor.projects.length}</span>
-                    </div>
+                  <div className="flex items-center gap-3">
+                    <button className="p-2 text-orange-400 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition-colors">
+                      <Mail className="w-5 h-5" />
+                    </button>
+                    <button 
+                      onClick={() => {
+                        setSelectedDonor(donor);
+                        setShowModal(true);
+                      }}
+                      className="bg-orange-500 text-white px-4 py-2 rounded-lg hover:bg-orange-600 transition-colors shadow-md"
+                    >
+                      View Details
+                    </button>
                   </div>
                 </div>
-                <div className="flex items-center gap-3">
-                  <button className="p-2 text-gray-400 hover:text-gray-600 transition-colors">
-                    <Mail className="w-5 h-5" />
-                  </button>
-                  <button className="p-2 text-gray-400 hover:text-gray-600 transition-colors">
-                    <Phone className="w-5 h-5" />
-                  </button>
-                  <button className="bg-orange-500 text-white px-4 py-2 rounded-lg hover:bg-orange-600 transition-colors">
-                    View Details
-                  </button>
+              ))}
+              
+              {/* Existing Mock Donations */}
+              {donations.map((donation) => (
+                <div key={`mock-${donation.id}`} className="flex items-center gap-6 p-6 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+                  <div className="w-16 h-16 rounded-full bg-orange-100 flex items-center justify-center">
+                    <Gift className="w-8 h-8 text-orange-500" />
+                  </div>
+                  <div className="flex-1">
+                    <div className="flex items-center gap-3 mb-2">
+                      <h3 className="text-lg font-semibold text-gray-900">{donation.donor}</h3>
+                      <span className={`px-2 py-1 text-xs rounded-full ${donation.type === 'recurring' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'}`}>
+                        {donation.type}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-6 text-sm text-gray-600 mb-3">
+                      <div className="flex items-center gap-1">
+                        <Calendar className="w-4 h-4" />
+                        Date: {donation.date}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Target className="w-4 h-4" />
+                        Project: {donation.project}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-4">
+                      <div className="text-sm">
+                        <span className="text-gray-600">Amount: </span>
+                        <span className="font-semibold text-gray-900 text-lg">₹{donation.amount.toLocaleString()}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <button className="p-2 text-gray-400 hover:text-gray-600 transition-colors">
+                      <Mail className="w-5 h-5" />
+                    </button>
+                    <button 
+                      onClick={() => {
+                        setSelectedDonor(donation);
+                        setShowModal(true);
+                      }}
+                      className="bg-orange-500 text-white px-4 py-2 rounded-lg hover:bg-orange-600 transition-colors"
+                    >
+                      View Details
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
       {/* Donor Insights */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-8">
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100">
-          <div className="p-6 border-b border-gray-100">
-            <h2 className="text-xl font-semibold text-gray-900">Top Donors</h2>
+        <div className="bg-white rounded-xl shadow-sm border border-orange-100">
+          <div className="p-6 border-b border-orange-100 bg-orange-50">
+            <h2 className="text-xl font-semibold text-orange-900">Top Donors</h2>
           </div>
           <div className="p-6">
             <div className="space-y-4">
               {donors.slice(0, 3).map((donor, index) => (
-                <div key={donor.id} className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg">
+                <div key={donor.id} className="flex items-center gap-4 p-4 bg-orange-50 rounded-lg hover:bg-orange-100 transition-colors">
                   <div className="flex items-center justify-center w-8 h-8 rounded-full bg-orange-500 text-white font-bold">
                     {index + 1}
                   </div>
                   <img
                     src={donor.avatar}
                     alt={donor.name}
-                    className="w-10 h-10 rounded-full object-cover"
+                    className="w-10 h-10 rounded-full object-cover border-2 border-orange-200"
                   />
                   <div className="flex-1">
                     <h3 className="font-semibold text-gray-900">{donor.name}</h3>
-                    <p className="text-sm text-gray-600">₹{(donor.totalDonated / 100000).toFixed(1)}L donated</p>
+                    <p className="text-sm text-orange-600">₹{(donor.totalDonated / 100000).toFixed(1)}L donated</p>
                   </div>
-                  <Award className="w-5 h-5 text-yellow-500" />
+                  <Award className="w-5 h-5 text-orange-500" />
                 </div>
               ))}
             </div>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100">
-          <div className="p-6 border-b border-gray-100">
-            <h2 className="text-xl font-semibold text-gray-900">Donation Trends</h2>
+        <div className="bg-white rounded-xl shadow-sm border border-orange-100">
+          <div className="p-6 border-b border-orange-100 bg-orange-50">
+            <h2 className="text-xl font-semibold text-orange-900">Donation Trends</h2>
           </div>
           <div className="p-6">
             <div className="space-y-6">
-              <div className="text-center">
-                <div className="text-3xl font-bold text-gray-900 mb-2">₹{(donors.reduce((sum, d) => sum + d.totalDonated, 0) / 100000).toFixed(1)}L</div>
-                <p className="text-gray-600">Total Donations This Year</p>
+              <div className="text-center bg-orange-50 p-4 rounded-lg">
+                <div className="text-3xl font-bold text-orange-900 mb-2">₹{(donors.reduce((sum, d) => sum + d.totalDonated, 0) / 100000).toFixed(1)}L</div>
+                <p className="text-orange-600">Total Donations This Year</p>
               </div>
               <div className="space-y-4">
                 <div className="flex justify-between items-center">
                   <span className="text-gray-600">Corporate Donors</span>
-                  <span className="font-semibold">60%</span>
+                  <span className="font-semibold text-orange-600">60%</span>
                 </div>
-                <div className="w-full bg-gray-200 rounded-full h-2">
-                  <div className="bg-blue-500 h-2 rounded-full" style={{ width: '60%' }} />
+                <div className="w-full bg-orange-100 rounded-full h-3">
+                  <div className="bg-orange-500 h-3 rounded-full" style={{ width: '60%' }} />
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-gray-600">Foundation Donors</span>
-                  <span className="font-semibold">40%</span>
+                  <span className="font-semibold text-orange-600">40%</span>
                 </div>
-                <div className="w-full bg-gray-200 rounded-full h-2">
-                  <div className="bg-green-500 h-2 rounded-full" style={{ width: '40%' }} />
+                <div className="w-full bg-orange-100 rounded-full h-3">
+                  <div className="bg-orange-400 h-3 rounded-full" style={{ width: '40%' }} />
                 </div>
               </div>
             </div>
           </div>
         </div>
       </div>
+
+      {/* Modal */}
+      {showModal && selectedDonor && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl p-6 max-w-md w-full mx-4 border-2 border-orange-200">
+            <h3 className="text-xl font-bold mb-4 text-orange-900 border-b border-orange-200 pb-2">Donation Details</h3>
+            <div className="space-y-3">
+              <div>
+                <span className="font-medium">Name: </span>
+                <span>{selectedDonor.donor_name || selectedDonor.donor}</span>
+              </div>
+              <div>
+                <span className="font-medium">Email: </span>
+                <span>{selectedDonor.donor_email || 'N/A'}</span>
+              </div>
+              <div>
+                <span className="font-medium">Amount: </span>
+                <span>₹{parseFloat(selectedDonor.amount).toLocaleString()}</span>
+              </div>
+              <div>
+                <span className="font-medium">Type: </span>
+                <span>{selectedDonor.donation_type || selectedDonor.type}</span>
+              </div>
+              <div>
+                <span className="font-medium">Purpose: </span>
+                <span>{selectedDonor.purpose || selectedDonor.project || 'General Fund'}</span>
+              </div>
+              <div>
+                <span className="font-medium">Date: </span>
+                <span>{selectedDonor.created_at ? new Date(selectedDonor.created_at).toLocaleDateString() : selectedDonor.date}</span>
+              </div>
+              {selectedDonor.notes && (
+                <div>
+                  <span className="font-medium">Notes: </span>
+                  <span>{selectedDonor.notes}</span>
+                </div>
+              )}
+            </div>
+            <div className="flex gap-2 mt-4">
+              <button 
+                onClick={() => setShowModal(false)}
+                className="bg-orange-500 text-white px-4 py-2 rounded-lg hover:bg-orange-600 transition-colors"
+              >
+                Close
+              </button>
+              <button 
+                onClick={() => window.print()}
+                className="bg-white text-orange-500 border border-orange-500 px-4 py-2 rounded-lg hover:bg-orange-50 transition-colors"
+              >
+                Print
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

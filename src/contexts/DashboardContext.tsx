@@ -43,13 +43,36 @@ export interface Task {
   project: string;
 }
 
+export interface NGORegistration {
+  id: string;
+  name: string;
+  registrationNumber: string;
+  email: string;
+  phone: string;
+  address: string;
+  city: string;
+  state: string;
+  pincode: string;
+  focusArea: string;
+  description: string;
+  website: string;
+  establishedYear: string;
+  role: 'NGO';
+  date: string;
+}
+
 interface DashboardContextType {
   donations: Donation[];
   projects: Project[];
   expenses: Expense[];
   tasks: Task[];
+  ngoRegistrations: NGORegistration[];
   updateTask: (id: string, updates: Partial<Task>) => void;
   addExpense: (expense: Omit<Expense, 'id'>) => void;
+  addDonation: (donation: Omit<Donation, 'id' | 'project' | 'status'>) => void;
+  updateProject: (id: string, updates: Partial<Project>) => void;
+  addProject: (project: Omit<Project, 'id'>) => void;
+  addNGORegistration: (ngo: Omit<NGORegistration, 'id' | 'role' | 'date'>) => void;
 }
 
 const DashboardContext = createContext<DashboardContextType | undefined>(undefined);
@@ -184,23 +207,99 @@ const mockTasks: Task[] = [
 ];
 
 export function DashboardProvider({ children }: { children: ReactNode }) {
-  const [donations] = useState<Donation[]>(mockDonations);
-  const [projects] = useState<Project[]>(mockProjects);
-  const [expenses, setExpenses] = useState<Expense[]>(mockExpenses);
-  const [tasks, setTasks] = useState<Task[]>(mockTasks);
+  const [donations, setDonations] = useState<Donation[]>(() => {
+    const saved = localStorage.getItem('donations');
+    return saved ? JSON.parse(saved) : mockDonations;
+  });
+  const [projects, setProjects] = useState<Project[]>(() => {
+    const saved = localStorage.getItem('projects');
+    return saved ? JSON.parse(saved) : mockProjects;
+  });
+  const [expenses, setExpenses] = useState<Expense[]>(() => {
+    const saved = localStorage.getItem('expenses');
+    return saved ? JSON.parse(saved) : mockExpenses;
+  });
+  const [tasks, setTasks] = useState<Task[]>(() => {
+    const saved = localStorage.getItem('tasks');
+    return saved ? JSON.parse(saved) : mockTasks;
+  });
+  const [ngoRegistrations, setNgoRegistrations] = useState<NGORegistration[]>(() => {
+    const saved = localStorage.getItem('ngoRegistrations');
+    return saved ? JSON.parse(saved) : [];
+  });
 
   const updateTask = (id: string, updates: Partial<Task>) => {
-    setTasks(prev => prev.map(task => 
-      task.id === id ? { ...task, ...updates } : task
-    ));
+    setTasks(prev => {
+      const updated = prev.map(task => 
+        task.id === id ? { ...task, ...updates } : task
+      );
+      localStorage.setItem('tasks', JSON.stringify(updated));
+      return updated;
+    });
   };
 
   const addExpense = (expense: Omit<Expense, 'id'>) => {
     const newExpense: Expense = {
       ...expense,
+      id: Date.now().toString(),
+      project: 'General',
+      status: 'pending'
+    };
+    setExpenses(prev => {
+      const updated = [newExpense, ...prev];
+      localStorage.setItem('expenses', JSON.stringify(updated));
+      return updated;
+    });
+  };
+
+  const addDonation = (donation: Omit<Donation, 'id' | 'project' | 'status'>) => {
+    const newDonation: Donation = {
+      ...donation,
+      id: Date.now().toString(),
+      project: 'General Fund',
+      status: 'completed'
+    };
+    setDonations(prev => {
+      const updated = [newDonation, ...prev];
+      localStorage.setItem('donations', JSON.stringify(updated));
+      return updated;
+    });
+  };
+
+  const updateProject = (id: string, updates: Partial<Project>) => {
+    setProjects(prev => {
+      const updated = prev.map(project => 
+        project.id === id ? { ...project, ...updates } : project
+      );
+      localStorage.setItem('projects', JSON.stringify(updated));
+      return updated;
+    });
+  };
+
+  const addProject = (project: Omit<Project, 'id'>) => {
+    const newProject: Project = {
+      ...project,
       id: Date.now().toString()
     };
-    setExpenses(prev => [newExpense, ...prev]);
+    setProjects(prev => {
+      const updated = [newProject, ...prev];
+      localStorage.setItem('projects', JSON.stringify(updated));
+      return updated;
+    });
+  };
+
+  const addNGORegistration = (ngo: Omit<NGORegistration, 'id' | 'role' | 'date'>) => {
+    const newNGO: NGORegistration = {
+      ...ngo,
+      id: Date.now().toString(),
+      role: 'NGO',
+      date: new Date().toISOString().split('T')[0]
+    };
+    setNgoRegistrations(prev => {
+      const updated = [newNGO, ...prev];
+      localStorage.setItem('ngoRegistrations', JSON.stringify(updated));
+      return updated;
+    });
   };
 
   return (
@@ -209,8 +308,13 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       projects,
       expenses,
       tasks,
+      ngoRegistrations,
       updateTask,
-      addExpense
+      addExpense,
+      addDonation,
+      updateProject,
+      addProject,
+      addNGORegistration
     }}>
       {children}
     </DashboardContext.Provider>

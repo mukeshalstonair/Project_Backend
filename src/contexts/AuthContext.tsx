@@ -6,6 +6,7 @@ export interface User {
   email: string;
   role: 'staff' | 'leadership' | 'employee';
   avatar?: string;
+  profileImage?: string;
   department?: string;
   position?: string;
   phone?: string;
@@ -16,9 +17,10 @@ export interface User {
 
 interface AuthContextType {
   user: User | null;
-  login: (email: string, password: string) => Promise<boolean>;
+  login: (email: string, password: string, expectedRole?: 'staff' | 'leadership' | 'employee') => Promise<{ success: boolean; error?: string }>;
   register: (userData: RegisterData) => Promise<boolean>;
   logout: () => void;
+  updateUser: (updates: Partial<User>) => void;
   isLoading: boolean;
 }
 
@@ -66,12 +68,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Initialize demo users if they don't exist
   const initializeDemoUsers = () => {
     const users = getStoredUsers();
+    // Only initialize if no users exist at all
     if (users.length === 0) {
       const demoUsers: User[] = [
         {
           id: '1',
-          name: 'Priya Sharma',
-          email: 'priya@ngo.org',
+          name: 'NGO India',
+          email: 'staff@ngoindia.org',
           role: 'staff',
           department: 'Program Management',
           position: 'Director',
@@ -82,8 +85,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         },
         {
           id: '2',
-          name: 'Rajesh Kumar',
-          email: 'rajesh@ngo.org',
+          name: 'NGO India',
+          email: 'leadership@ngoindia.org',
           role: 'leadership',
           department: 'Executive',
           position: 'Executive Director',
@@ -94,8 +97,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         },
         {
           id: '3',
-          name: 'Anita Patel',
-          email: 'anita@ngo.org',
+          name: 'NGO India',
+          email: 'employee@ngoindia.org',
           role: 'employee',
           department: 'Field Operations',
           position: 'Employee',
@@ -119,23 +122,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsLoading(false);
   }, []);
 
-  const login = async (email: string, password: string): Promise<boolean> => {
+  const login = async (email: string, password: string, expectedRole?: 'staff' | 'leadership' | 'employee'): Promise<{ success: boolean; error?: string }> => {
     setIsLoading(true);
     
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    
-    const users = getStoredUsers();
-    const foundUser = users.find(u => u.email === email);
-    if (foundUser) {
-      setUser(foundUser);
-      storeCurrentUser(foundUser); // Save user to localStorage
+    try {
+      const response = await fetch('http://localhost/Final_NGO%20(1)/Final_NGO/Frontend/NGO%20INDIA_2/2/project/backend/simple_login.php', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email, password }),
+      });
+      
+      const data = await response.json();
+      console.log('Login response:', data);
+      
+      if (data.success) {
+        const user: User = {
+          id: data.user.id,
+          name: data.user.name,
+          email: data.user.email,
+          role: data.user.role,
+          department: 'Program Management',
+          position: 'Director',
+          phone: '+91 98765 43210',
+          address: 'Mumbai, Maharashtra',
+          organization: 'NGO India',
+          experience: '8 years in social work'
+        };
+        console.log('Setting user:', user);
+        setUser(user);
+        storeCurrentUser(user);
+        setIsLoading(false);
+        return { success: true };
+      } else {
+        setIsLoading(false);
+        return { success: false, error: data.error || 'Invalid credentials' };
+      }
+    } catch (error) {
       setIsLoading(false);
-      return true;
+      return { success: false, error: 'Network error. Please try again.' };
     }
-    
-    setIsLoading(false);
-    return false;
   };
 
   const register = async (userData: RegisterData): Promise<boolean> => {
@@ -156,12 +183,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Create new user
       const newUser: User = {
         id: Date.now().toString(),
-        name: userData.name,
+        name: userData.organization || 'NGO India',
         email: userData.email,
         role: userData.role,
         phone: userData.phone,
         address: userData.address,
-        organization: userData.organization,
+        organization: userData.organization || 'NGO India',
         experience: userData.experience,
         department: userData.role === 'staff' ? 'Program Management' : 
                    userData.role === 'leadership' ? 'Executive' : 'Field Operations',
@@ -189,8 +216,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     storeCurrentUser(null); // Clear saved user from localStorage
   };
 
+  const updateUser = (updates: Partial<User>) => {
+    if (user) {
+      const updatedUser = { ...user, ...updates };
+      setUser(updatedUser);
+      storeCurrentUser(updatedUser);
+      
+      // Also update in the stored users array
+      const users = getStoredUsers();
+      const userIndex = users.findIndex(u => u.id === user.id);
+      if (userIndex !== -1) {
+        users[userIndex] = updatedUser;
+        storeUsers(users);
+      }
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ user, login, register, logout, isLoading }}>
+    <AuthContext.Provider value={{ user, login, register, logout, updateUser, isLoading }}>
       {children}
     </AuthContext.Provider>
   );

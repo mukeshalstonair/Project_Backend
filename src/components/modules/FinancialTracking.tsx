@@ -1,18 +1,42 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
-  DollarSign, TrendingUp, TrendingDown, PieChart, 
+  IndianRupee, TrendingUp, TrendingDown, PieChart, 
   Plus, Download, Calendar, Filter, AlertCircle,
   CheckCircle, Clock, CreditCard
 } from 'lucide-react';
 import { useDashboard } from '../../contexts/DashboardContext';
+import { useScrollReset } from '../../hooks/useScrollReset';
 
 export function FinancialTracking() {
+  useScrollReset();
   const { donations, expenses, addExpense } = useDashboard();
   const [selectedPeriod, setSelectedPeriod] = useState('month');
   const [showAddExpense, setShowAddExpense] = useState(false);
+  const [dbExpenses, setDbExpenses] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchExpenses();
+  }, []);
+
+  const fetchExpenses = async () => {
+    try {
+      const response = await fetch('http://localhost/Final_NGO%20(1)/Final_NGO/Frontend/NGO%20INDIA_2/2/project/backend/get_expenses_api.php');
+      const result = await response.json();
+      if (result.success) {
+        setDbExpenses(result.expenses);
+      }
+    } catch (error) {
+      console.error('Error fetching expenses:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const totalDonations = donations.reduce((sum, d) => sum + d.amount, 0);
-  const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
+  const mockExpensesTotal = expenses.reduce((sum, e) => sum + e.amount, 0);
+  const dbExpensesTotal = dbExpenses.reduce((sum, e) => sum + parseFloat(e.amount || 0), 0);
+  const totalExpenses = mockExpensesTotal + dbExpensesTotal;
   const netBalance = totalDonations - totalExpenses;
   const burnRate = totalExpenses / 30; // Daily burn rate
 
@@ -22,7 +46,7 @@ export function FinancialTracking() {
       value: `₹${(totalDonations / 100000).toFixed(1)}L`,
       change: '+12%',
       trend: 'up',
-      icon: DollarSign,
+      icon: IndianRupee,
       color: 'text-green-600'
     },
     {
@@ -183,11 +207,11 @@ export function FinancialTracking() {
               Export
             </button>
             <button 
-              onClick={() => setShowAddExpense(true)}
+              onClick={() => window.location.href = '/record-expense'}
               className="bg-orange-500 text-white px-6 py-3 rounded-lg font-semibold hover:bg-orange-600 transition-colors flex items-center gap-2"
             >
               <Plus className="w-5 h-5" />
-              Add Expense
+              Record Expense
             </button>
           </div>
         </div>
@@ -255,7 +279,7 @@ export function FinancialTracking() {
                 {donations.slice(0, 3).map((donation) => (
                   <div key={donation.id} className="flex items-center gap-4 p-4 bg-green-50 rounded-lg">
                     <div className="bg-green-100 p-3 rounded-full">
-                      <DollarSign className="w-5 h-5 text-green-600" />
+                      <IndianRupee className="w-5 h-5 text-green-600" />
                     </div>
                     <div className="flex-1">
                       <h3 className="font-semibold text-gray-900">Donation from {donation.donor}</h3>
@@ -274,9 +298,32 @@ export function FinancialTracking() {
                   </div>
                 ))}
                 
-                {/* Expenses */}
-                {expenses.slice(0, 3).map((expense) => (
-                  <div key={expense.id} className="flex items-center gap-4 p-4 bg-red-50 rounded-lg">
+                {/* Database Expenses */}
+                {dbExpenses.slice(0, 2).map((expense) => (
+                  <div key={`db-${expense.id}`} className="flex items-center gap-4 p-4 bg-red-50 rounded-lg">
+                    <div className="bg-red-100 p-3 rounded-full">
+                      <CreditCard className="w-5 h-5 text-red-600" />
+                    </div>
+                    <div className="flex-1">
+                      <h3 className="font-semibold text-gray-900">{expense.title}</h3>
+                      <p className="text-sm text-gray-600">{expense.category} • {new Date(expense.created_at).toLocaleDateString()}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-lg font-semibold text-red-600">-₹{(parseFloat(expense.amount) / 1000).toFixed(0)}K</p>
+                      <span className={`px-2 py-1 text-xs rounded-full ${
+                        expense.status === 'approved' ? 'bg-green-100 text-green-800' :
+                        expense.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
+                        'bg-red-100 text-red-800'
+                      }`}>
+                        {expense.status}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+                
+                {/* Mock Expenses */}
+                {expenses.slice(0, 1).map((expense) => (
+                  <div key={`mock-${expense.id}`} className="flex items-center gap-4 p-4 bg-red-50 rounded-lg">
                     <div className="bg-red-100 p-3 rounded-full">
                       <CreditCard className="w-5 h-5 text-red-600" />
                     </div>

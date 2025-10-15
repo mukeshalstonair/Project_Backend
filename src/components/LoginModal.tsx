@@ -15,13 +15,26 @@ export function LoginModal({ onClose }: LoginModalProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     setError('');
     
-    const success = await login(email, password);
-    if (!success) {
-      setError('Invalid email or password. Please register if you don\'t have an account.');
-    } else {
+    // Prevent any navigation if email and password are not correct
+    if (email !== 'staff@ngoindia.org' || password !== 'Ngoindia123@') {
+      setError('Invalid credentials');
+      return false;
+    }
+    
+    try {
+      const result = await login(email, password);
+      if (!result.success) {
+        setError('Invalid credentials');
+        return false;
+      }
+      // Only close modal if login is successful
       onClose();
+    } catch (error) {
+      setError('Invalid credentials');
+      return false;
     }
   };
 
@@ -37,6 +50,14 @@ export function LoginModal({ onClose }: LoginModalProps) {
         </button>
 
         <div className="p-8">
+          {/* Error Message at Top */}
+          {error && (
+            <div className="flex items-center gap-2 text-red-600 text-sm bg-red-50 p-3 rounded-lg mb-6">
+              <AlertCircle className="w-4 h-4" />
+              {error}
+            </div>
+          )}
+
           {/* Header */}
           <div className="text-center mb-8">
             <div className="flex items-center justify-center mb-4">
@@ -86,13 +107,6 @@ export function LoginModal({ onClose }: LoginModalProps) {
                 </button>
               </div>
             </div>
-
-            {error && (
-              <div className="flex items-center gap-2 text-red-600 text-sm bg-red-50 p-3 rounded-lg">
-                <AlertCircle className="w-4 h-4" />
-                {error}
-              </div>
-            )}
 
             <button
               type="submit"
