@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   IndianRupee, FolderOpen, TrendingDown, 
   CheckCircle, ArrowUpRight, ArrowDownRight, X
@@ -8,11 +8,54 @@ import { useDashboard } from '../../contexts/DashboardContext';
 
 export function StaffDashboard() {
   const { donations, projects, expenses, tasks } = useDashboard();
+  const [dbDonors, setDbDonors] = useState<any[]>([]);
+  const [dbProjects, setDbProjects] = useState<any[]>([]);
+
+  useEffect(() => {
+    fetchDonors();
+    fetchProjects();
+    
+    // Listen for donation additions
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'donationAdded') {
+        fetchDonors();
+      }
+    };
+    
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
+
+  const fetchDonors = async () => {
+    try {
+      const response = await fetch('http://localhost/Final_NGO%20(1)/Final_NGO/Frontend/NGO%20INDIA_2/2/project/backend/get_donors_api.php');
+      const result = await response.json();
+      if (result.success) {
+        setDbDonors(result.donors);
+      }
+    } catch (error) {
+      console.error('Error fetching donors:', error);
+    }
+  };
+
+  const fetchProjects = async () => {
+    try {
+      const response = await fetch('http://localhost/Final_NGO%20(1)/Final_NGO/Frontend/NGO%20INDIA_2/2/project/backend/get_projects_api.php');
+      const result = await response.json();
+      if (result.success) {
+        setDbProjects(result.projects);
+      }
+    } catch (error) {
+      console.error('Error fetching projects:', error);
+    }
+  };
 
   // --- Metrics ---
-  const totalDonations = donations.reduce((sum, d) => sum + d.amount, 0);
+  const contextDonations = donations.reduce((sum, d) => sum + d.amount, 0);
+  const dbDonations = dbDonors.reduce((sum, d) => sum + parseFloat(d.amount || 0), 0);
+  const totalDonations = contextDonations + dbDonations;
   const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
-  const activeProjects = projects.filter(p => p.status === 'active').length;
+  const activeProjects = dbProjects.filter(p => p.status === 'active').length;
   const completedTasks = tasks.filter(t => t.status === 'completed').length;
 
   const stats = [

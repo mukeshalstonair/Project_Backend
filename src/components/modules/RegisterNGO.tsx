@@ -29,6 +29,9 @@ export default function RegisteredNGOPage() {
     { month: "Jul", count: 20 },
     { month: "Aug", count: 25 },
     { month: "Sep", count: 30 },
+    { month: "Oct", count: 35 },
+    { month: "Nov", count: 40 },
+    { month: "Dec", count: 45 },
   ];
 
   const thisMonth = registrations.filter(r => {

@@ -77,71 +77,9 @@ interface DashboardContextType {
 
 const DashboardContext = createContext<DashboardContextType | undefined>(undefined);
 
-const mockDonations: Donation[] = [
-  {
-    id: '1',
-    donor: 'Tata Foundation',
-    amount: 500000,
-    date: '2025-01-15',
-    project: 'Education for All',
-    type: 'one-time',
-    status: 'completed'
-  },
-  {
-    id: '2',
-    donor: 'Infosys Foundation',
-    amount: 250000,
-    date: '2025-01-10',
-    project: 'Healthcare Initiative',
-    type: 'recurring',
-    status: 'completed'
-  },
-  {
-    id: '3',
-    donor: 'Azim Premji Foundation',
-    amount: 750000,
-    date: '2025-01-08',
-    project: 'Rural Development',
-    type: 'one-time',
-    status: 'pending'
-  }
-];
+const mockDonations: Donation[] = [];
 
-const mockProjects: Project[] = [
-  {
-    id: '1',
-    name: 'Education for All',
-    budget: 2000000,
-    spent: 1200000,
-    progress: 65,
-    status: 'active',
-    startDate: '2024-06-01',
-    endDate: '2025-05-31',
-    description: 'Providing quality education to underprivileged children across rural India'
-  },
-  {
-    id: '2',
-    name: 'Healthcare Initiative',
-    budget: 1500000,
-    spent: 800000,
-    progress: 45,
-    status: 'active',
-    startDate: '2024-08-01',
-    endDate: '2025-07-31',
-    description: 'Mobile healthcare units serving remote communities'
-  },
-  {
-    id: '3',
-    name: 'Rural Development',
-    budget: 3000000,
-    spent: 2100000,
-    progress: 80,
-    status: 'active',
-    startDate: '2024-01-01',
-    endDate: '2025-12-31',
-    description: 'Infrastructure development and livelihood programs'
-  }
-];
+const mockProjects: Project[] = [];
 
 const mockExpenses: Expense[] = [
   {
@@ -207,14 +145,8 @@ const mockTasks: Task[] = [
 ];
 
 export function DashboardProvider({ children }: { children: ReactNode }) {
-  const [donations, setDonations] = useState<Donation[]>(() => {
-    const saved = localStorage.getItem('donations');
-    return saved ? JSON.parse(saved) : mockDonations;
-  });
-  const [projects, setProjects] = useState<Project[]>(() => {
-    const saved = localStorage.getItem('projects');
-    return saved ? JSON.parse(saved) : mockProjects;
-  });
+  const [donations, setDonations] = useState<Donation[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>(() => {
     const saved = localStorage.getItem('expenses');
     return saved ? JSON.parse(saved) : mockExpenses;

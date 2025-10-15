@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   TrendingUp, Users, Target, DollarSign, 
   AlertTriangle, CheckCircle, Clock, Award,
@@ -8,8 +8,51 @@ import { useDashboard } from '../../contexts/DashboardContext';
 
 export function LeadershipDashboard() {
   const { donations, projects, expenses } = useDashboard();
+  const [dbDonors, setDbDonors] = useState<any[]>([]);
+  const [dbProjects, setDbProjects] = useState<any[]>([]);
 
-  const totalDonations = donations.reduce((sum, d) => sum + d.amount, 0);
+  useEffect(() => {
+    fetchDonors();
+    fetchProjects();
+    
+    // Listen for donation additions
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'donationAdded') {
+        fetchDonors();
+      }
+    };
+    
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
+
+  const fetchDonors = async () => {
+    try {
+      const response = await fetch('http://localhost/Final_NGO%20(1)/Final_NGO/Frontend/NGO%20INDIA_2/2/project/backend/get_donors_api.php');
+      const result = await response.json();
+      if (result.success) {
+        setDbDonors(result.donors);
+      }
+    } catch (error) {
+      console.error('Error fetching donors:', error);
+    }
+  };
+
+  const fetchProjects = async () => {
+    try {
+      const response = await fetch('http://localhost/Final_NGO%20(1)/Final_NGO/Frontend/NGO%20INDIA_2/2/project/backend/get_projects_api.php');
+      const result = await response.json();
+      if (result.success) {
+        setDbProjects(result.projects);
+      }
+    } catch (error) {
+      console.error('Error fetching projects:', error);
+    }
+  };
+
+  const contextDonations = donations.reduce((sum, d) => sum + d.amount, 0);
+  const dbDonations = dbDonors.reduce((sum, d) => sum + parseFloat(d.amount || 0), 0);
+  const totalDonations = contextDonations + dbDonations;
   const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
   const netFunds = totalDonations - totalExpenses;
   const impactScore = 85; // Mock impact score
@@ -241,20 +284,20 @@ export function LeadershipDashboard() {
                   </tr>
                 </thead>
                 <tbody>
-                  {projects.map((project) => (
+                  {dbProjects.map((project) => (
                     <tr key={project.id} className="border-b border-gray-100">
                       <td className="py-3 px-4 font-medium text-gray-900">{project.name}</td>
-                      <td className="py-3 px-4 text-gray-700">₹{(project.budget / 100000).toFixed(1)}L</td>
-                      <td className="py-3 px-4 text-gray-700">₹{(project.spent / 100000).toFixed(1)}L</td>
+                      <td className="py-3 px-4 text-gray-700">₹{(parseFloat(project.amount || 0) / 100000).toFixed(1)}L</td>
+                      <td className="py-3 px-4 text-gray-700">₹{(parseFloat(project.spent || 0) / 100000).toFixed(1)}L</td>
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-3">
                           <div className="w-16 bg-gray-200 rounded-full h-2">
                             <div 
                               className="bg-orange-500 h-2 rounded-full"
-                              style={{ width: `${project.progress}%` }}
+                              style={{ width: `${project.progress || 0}%` }}
                             />
                           </div>
-                          <span className="text-sm font-medium">{project.progress}%</span>
+                          <span className="text-sm font-medium">{project.progress || 0}%</span>
                         </div>
                       </td>
                       <td className="py-3 px-4">
@@ -263,7 +306,7 @@ export function LeadershipDashboard() {
                           project.status === 'completed' ? 'bg-blue-100 text-blue-800' :
                           'bg-yellow-100 text-yellow-800'
                         }`}>
-                          {project.status}
+                          {project.status || 'active'}
                         </span>
                       </td>
                       <td className="py-3 px-4 text-green-600 font-semibold">+24%</td>

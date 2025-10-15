@@ -31,7 +31,7 @@ if ($email === 'staff@ngoindia.org' && $password === 'Ngoindia123@') {
 }
 
 try {
-    $pdo = new PDO("mysql:host=$servername;port=3306;dbname=$dbname", $db_username, $db_password);
+    $pdo = new PDO("mysql:host=$servername;port=3307;dbname=$dbname", $db_username, $db_password);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     
     $stmt = $pdo->prepare("SELECT * FROM staff_login WHERE email_address = ?");

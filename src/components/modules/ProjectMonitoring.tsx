@@ -298,14 +298,14 @@ export function ProjectMonitoring() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  // Combine mock and database projects for stats
-  const allProjects = [...projects, ...dbProjects.map(p => ({
+  // Use only database projects for stats
+  const allProjects = dbProjects.map(p => ({
     ...p,
     budget: parseFloat(p.amount || 0),
     spent: parseFloat(p.spent || 0),
     progress: parseInt(p.progress || 0),
     status: p.status || 'active'
-  }))];
+  }));
 
   // Dashboard stats
   const stats = [
@@ -417,6 +417,18 @@ export function ProjectMonitoring() {
                   <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-500 mx-auto"></div>
                   <p className="text-gray-500 mt-2">Loading projects...</p>
                 </div>
+              ) : dbProjects.length === 0 ? (
+                <div className="text-center py-12">
+                  <FolderOpen className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                  <h3 className="text-lg font-medium text-gray-900 mb-2">No projects found</h3>
+                  <p className="text-gray-500 mb-6">Start by creating your first project to track progress.</p>
+                  <button 
+                    onClick={() => setShowCreate(true)}
+                    className="bg-orange-500 text-white px-6 py-3 rounded-lg hover:bg-orange-600 transition-colors"
+                  >
+                    Create First Project
+                  </button>
+                </div>
               ) : (
                 <div className="space-y-6">
                   {/* Database Projects */}
@@ -475,109 +487,7 @@ export function ProjectMonitoring() {
                       </div>
                     </div>
                   ))}
-                  
-                  {/* Mock Projects */}
-                  {projects.map((project) => (
-                  <div 
-                    key={`mock-${project.id}`} 
-                    className={`border rounded-lg p-6 cursor-pointer transition-all ${
-                      selectedProject === project.name ? 'border-orange-500 bg-orange-50' : 'border-gray-200 hover:border-gray-300'
-                    }`}
-                    onClick={() => setSelectedProject(selectedProject === project.name ? null : project.name)}
-                  >
-                    <div className="flex items-start justify-between mb-4">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-3 mb-2">
-                          <h3 className="text-lg font-semibold text-gray-900">{project.name}</h3>
-                          <span className={`px-2 py-1 text-xs rounded-full ${getStatusColor(project.status)}`}>
-                            {project.status}
-                          </span>
-                        </div>
-                        <p className="text-gray-600 mb-3">{project.description}</p>
-                        <div className="flex items-center gap-6 text-sm text-gray-500">
-                          <div className="flex items-center gap-1">
-                            <Calendar className="w-4 h-4" />
-                            {project.startDate} - {project.endDate}
-                          </div>
-                          <div className="flex items-center gap-1">
-                            <Target className="w-4 h-4" />
-                            ₹{(project.budget / 100000).toFixed(1)}L budget
-                          </div>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <div className="text-2xl font-bold text-gray-900 mb-1">{project.progress}%</div>
-                        <div className="w-16 bg-gray-200 rounded-full h-2">
-                          <div 
-                            className={`${getProgressColor(project.progress)} h-2 rounded-full transition-all duration-300`}
-                            style={{ width: `${project.progress}%` }}
-                          />
-                        </div>
-                      </div>
-                    </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <div className="text-center p-4 bg-gray-50 rounded-lg">
-                        <div className="text-xl font-semibold text-gray-900">₹{(project.spent / 100000).toFixed(1)}L</div>
-                        <div className="text-sm text-gray-600">Spent</div>
-                      </div>
-                      <div className="text-center p-4 bg-gray-50 rounded-lg">
-                        <div className="text-xl font-semibold text-gray-900">₹{((project.budget - project.spent) / 100000).toFixed(1)}L</div>
-                        <div className="text-sm text-gray-600">Remaining</div>
-                      </div>
-                      <div className="text-center p-4 bg-gray-50 rounded-lg">
-                        <div className="text-xl font-semibold text-gray-900">{Math.round((project.spent / project.budget) * 100)}%</div>
-                        <div className="text-sm text-gray-600">Budget Used</div>
-                      </div>
-                    </div>
-
-                    {/* Project Tasks */}
-                    {selectedProject === project.name && (
-                      <div className="mt-6 pt-6 border-t border-gray-200">
-                        <h4 className="text-lg font-semibold text-gray-900 mb-4">Project Tasks</h4>
-                        <div className="space-y-3">
-                          {projectTasks.map((task) => (
-                            <div key={task.id} className="flex items-center gap-3 p-3 bg-white border border-gray-200 rounded-lg">
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  updateTask(task.id, { 
-                                    status: task.status === 'completed' ? 'pending' : 'completed' 
-                                  });
-                                }}
-                                className={`p-1 rounded-full ${
-                                  task.status === 'completed' 
-                                    ? 'bg-green-100 text-green-600' 
-                                    : 'bg-gray-100 text-gray-400 hover:bg-gray-200'
-                                }`}
-                              >
-                                <CheckCircle className="w-4 h-4" />
-                              </button>
-                              <div className="flex-1">
-                                <h5 className={`font-medium ${
-                                  task.status === 'completed' ? 'text-gray-500 line-through' : 'text-gray-900'
-                                }`}>
-                                  {task.title}
-                                </h5>
-                                <p className="text-sm text-gray-600">{task.description}</p>
-                              </div>
-                              <div className="text-right">
-                                <span className={`px-2 py-1 text-xs rounded-full ${
-                                  task.priority === 'high' ? 'bg-red-100 text-red-800' :
-                                  task.priority === 'medium' ? 'bg-yellow-100 text-yellow-800' :
-                                  'bg-green-100 text-green-800'
-                                }`}>
-                                  {task.priority}
-                                </span>
-                                <div className="text-xs text-gray-500 mt-1">Due: {task.dueDate}</div>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                  ))}
                 </div>
               )}
             </div>

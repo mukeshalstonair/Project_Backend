@@ -15,6 +15,16 @@ export function CollaborationHub() {
 
   useEffect(() => {
     fetchNetworks();
+    
+    // Listen for network additions
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'networkAdded') {
+        fetchNetworks();
+      }
+    };
+    
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
   }, []);
 
   const fetchNetworks = async () => {
@@ -31,50 +41,10 @@ export function CollaborationHub() {
     }
   };
 
-  // Load saved networks from localStorage
-  const savedNetworks = JSON.parse(localStorage.getItem('partnerNGOs') || '[]');
+  // Remove saved networks - only use database
+  const savedNetworks: any[] = [];
   
-  const defaultNGOs = [
-    {
-      id: '1',
-      name: 'Akshaya Patra Foundation',
-      location: 'Bangalore, Karnataka',
-      focus: 'Food Security, Education',
-      rating: 4.8,
-      members: 1200,
-      projects: 45,
-      description: 'Providing nutritious meals to school children across India',
-      avatar: 'https://images.pexels.com/photos/6646917/pexels-photo-6646917.jpeg?auto=compress&cs=tinysrgb&w=60&h=60&dpr=1',
-      verified: true,
-      whatsapp: '919876543210' // Example number
-    },
-    {
-      id: '2',
-      name: 'Pratham Education Foundation',
-      location: 'Mumbai, Maharashtra',
-      focus: 'Education, Literacy',
-      rating: 4.9,
-      members: 800,
-      projects: 32,
-      description: 'Improving quality of education for underprivileged children',
-      avatar: 'https://images.pexels.com/photos/6646917/pexels-photo-6646917.jpeg?auto=compress&cs=tinysrgb&w=60&h=60&dpr=1',
-      verified: true,
-      whatsapp: '919812345678'
-    },
-    {
-      id: '3',
-      name: 'Smile Foundation',
-      location: 'New Delhi, Delhi',
-      focus: 'Healthcare, Education',
-      rating: 4.7,
-      members: 950,
-      projects: 28,
-      description: 'Empowering underprivileged children through education and healthcare',
-      avatar: 'https://images.pexels.com/photos/6646917/pexels-photo-6646917.jpeg?auto=compress&cs=tinysrgb&w=60&h=60&dpr=1',
-      verified: true,
-      whatsapp: '919700123456'
-    }
-  ];
+  const defaultNGOs: any[] = [];
   
   // Combine database networks with default NGOs
   const combinedNetworks = dbNetworks.map(network => ({
@@ -91,7 +61,7 @@ export function CollaborationHub() {
     whatsapp: network.phone || ''
   }));
   
-  const partnerNGOs = [...combinedNetworks, ...savedNetworks, ...defaultNGOs];
+  const partnerNGOs = combinedNetworks;
 
   const successStories = [
     {
@@ -189,7 +159,7 @@ export function CollaborationHub() {
   const stats = [
     {
       label: 'Partner NGOs',
-      value: '156',
+      value: partnerNGOs.length.toString(),
       icon: Network,
       color: 'text-blue-600'
     },
@@ -274,6 +244,18 @@ Generated on: ${new Date().toLocaleDateString()}
         <div className="text-center py-8">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-500 mx-auto"></div>
           <p className="text-gray-500 mt-2">Loading networks...</p>
+        </div>
+      ) : partnerNGOs.length === 0 ? (
+        <div className="text-center py-12">
+          <Network className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+          <h3 className="text-lg font-medium text-gray-900 mb-2">No networks found</h3>
+          <p className="text-gray-500 mb-6">Start by joining your first network to connect with other NGOs.</p>
+          <button 
+            onClick={() => window.location.href = '/join-network'}
+            className="bg-orange-500 text-white px-6 py-3 rounded-lg hover:bg-orange-600 transition-colors"
+          >
+            Join First Network
+          </button>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

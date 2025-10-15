@@ -13,10 +13,22 @@ export function FinancialTracking() {
   const [selectedPeriod, setSelectedPeriod] = useState('month');
   const [showAddExpense, setShowAddExpense] = useState(false);
   const [dbExpenses, setDbExpenses] = useState<any[]>([]);
+  const [dbDonors, setDbDonors] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetchExpenses();
+    fetchDonors();
+    
+    // Listen for donation additions
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'donationAdded') {
+        fetchDonors();
+      }
+    };
+    
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
   }, []);
 
   const fetchExpenses = async () => {
@@ -33,7 +45,21 @@ export function FinancialTracking() {
     }
   };
 
-  const totalDonations = donations.reduce((sum, d) => sum + d.amount, 0);
+  const fetchDonors = async () => {
+    try {
+      const response = await fetch('http://localhost/Final_NGO%20(1)/Final_NGO/Frontend/NGO%20INDIA_2/2/project/backend/get_donors_api.php');
+      const result = await response.json();
+      if (result.success) {
+        setDbDonors(result.donors);
+      }
+    } catch (error) {
+      console.error('Error fetching donors:', error);
+    }
+  };
+
+  const contextDonations = donations.reduce((sum, d) => sum + d.amount, 0);
+  const dbDonations = dbDonors.reduce((sum, d) => sum + parseFloat(d.amount || 0), 0);
+  const totalDonations = contextDonations + dbDonations;
   const mockExpensesTotal = expenses.reduce((sum, e) => sum + e.amount, 0);
   const dbExpensesTotal = dbExpenses.reduce((sum, e) => sum + parseFloat(e.amount || 0), 0);
   const totalExpenses = mockExpensesTotal + dbExpensesTotal;
@@ -275,8 +301,27 @@ export function FinancialTracking() {
             </div>
             <div className="p-6">
               <div className="space-y-4">
-                {/* Donations */}
-                {donations.slice(0, 3).map((donation) => (
+                {/* Database Donations */}
+                {dbDonors.slice(0, 2).map((donor) => (
+                  <div key={`db-${donor.id}`} className="flex items-center gap-4 p-4 bg-green-50 rounded-lg">
+                    <div className="bg-green-100 p-3 rounded-full">
+                      <IndianRupee className="w-5 h-5 text-green-600" />
+                    </div>
+                    <div className="flex-1">
+                      <h3 className="font-semibold text-gray-900">Donation from {donor.donor_name}</h3>
+                      <p className="text-sm text-gray-600">{donor.purpose || 'General Fund'} • {new Date(donor.created_at).toLocaleDateString()}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-lg font-semibold text-green-600">+₹{(parseFloat(donor.amount) / 1000).toFixed(0)}K</p>
+                      <span className="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800">
+                        completed
+                      </span>
+                    </div>
+                  </div>
+                ))}
+                
+                {/* Context Donations */}
+                {donations.slice(0, 1).map((donation) => (
                   <div key={donation.id} className="flex items-center gap-4 p-4 bg-green-50 rounded-lg">
                     <div className="bg-green-100 p-3 rounded-full">
                       <IndianRupee className="w-5 h-5 text-green-600" />
